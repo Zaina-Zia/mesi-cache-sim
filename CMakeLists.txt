@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.16)
+project(mesi_sim CXX)
+set(CMAKE_CXX_STANDARD 17)
+add_compile_options(-Wall -Wextra)
+add_executable(mesi_sim main.cpp)
