@@ -1,6 +1,7 @@
 // core.h - CPU operations, request/response types, and Core interface (owner: Hiba). Frozen after D0.
 #pragma once
 #include <cstdint>
+#include <memory>
 #include <string>
 
 #if __has_include("config.h")
@@ -34,18 +35,51 @@ struct CpuResp {
     Word rdata = 0;
 };
 
-class Cache;  // Aiman (cache.h)
+#if __has_include("cache.h")
+#include "cache.h"
+#else
+// Forward interface for L1 Cache until Aiman's cache.h is merged (plan Section 6)
+class Cache {
+public:
+    virtual ~Cache() = default;
+    virtual CpuResp onCpuRequest(const CpuReq& req) = 0;
+};
+#endif
+
+class TraceReader;  // trace_reader.h
 
 // Trace-replay core interface (plan 4.4, H1A.2)
 class Core {
 public:
     Core(int core_id, const std::string& trace_path, Cache& cache);
-    virtual ~Core() = default;
+    virtual ~Core();
 
     void tick();            // Step 1 of the tick order (plan 4.2)
     bool finished() const;  // True when all trace operations have completed
     int  id() const { return core_id_; }
+    Cycle currentCycle() const { return cycle_; }
 
 private:
-    int core_id_ = 0;
+    int                          core_id_ = 0;
+    Cache&                       cache_;
+    std::unique_ptr<TraceReader> reader_;
+
+    Cycle cycle_    = 0;
+    bool  finished_ = false;
+
+    // Stalled / in-flight request tracking
+    bool   stalled_          = false;
+    CpuReq current_req_{};
+    bool   has_expected_val_ = false;
+    Word   expected_val_     = 0;
+
+    // WAIT operation tracking (plan 4.6)
+    bool   in_wait_         = false;
+    Cycle  wait_poll_count_ = 0;
+    Word   wait_target_val_ = 0;
+
+    // INC_NA non-atomic increment tracking (stretch T8)
+    bool in_inc_na_step2_ = false;
+
+    void handleResponse(const CpuResp& resp);
 };

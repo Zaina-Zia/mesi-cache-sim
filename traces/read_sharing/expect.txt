@@ -1,0 +1,3 @@
+# Both cores end in Shared state (Plan Section 8)
+STATE 0 0x100 S
+STATE 1 0x100 S
