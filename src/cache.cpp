@@ -121,9 +121,31 @@ void Cache::onBusComplete(const BusReq& req, bool shared, const LineData& data) 
 // ============================================================================
 
 bool Cache::onGrant(BusReq& req) {
-    // Grant-time conversion and cancellation come in A2A.1.
-    MESI_ASSERT(has_bus_req_ && req.core_id == core_id_, "granted without a pending request");
+    MESI_ASSERT(has_bus_req_, "granted without a pending request");
+    MESI_ASSERT(req.core_id == core_id_ && req.addr == bus_req_.addr && req.type == bus_req_.type,
+                "granted request does not match the pending one");
     has_bus_req_ = false;
+    CacheLine& l = lines_[indexOf(req.addr)];
+
+    if (req.type == BusType::BusUpgr) {
+        // Line was invalidated while we waited -> we need the data again.
+        if (!(holds(l, req.addr) && l.state == MesiState::S)) {
+            req.type = bus_req_.type = BusType::BusRdX;
+        }
+        return true;
+    }
+
+    if (req.type == BusType::Writeback) {
+        bool still_m = l.valid && l.state == MesiState::M && makeAddr(l.tag, indexOf(req.addr)) == req.addr;
+        if (!still_m) {
+            // A snoop already flushed (BusRd, now S) or took (BusRdX, now I) the
+            // victim. Cancel and go straight to the fill.
+            if (l.valid && makeAddr(l.tag, indexOf(req.addr)) == req.addr) invalidate(l);
+            raiseFill();
+            return false;
+        }
+        req.data = bus_req_.data = l.data;  // latest victim data
+    }
     return true;
 }
 
@@ -132,9 +154,44 @@ bool Cache::onGrant(BusReq& req) {
 // ============================================================================
 
 SnoopResp Cache::snoop(const BusReq& req) {
-    // Snoop side comes in A1B.1 to A1B.3.
-    (void)req;
-    return SnoopResp{};
+    SnoopResp r{};
+    MESI_ASSERT(req.core_id != core_id_, "a cache must not snoop its own transaction");
+    if (req.type == BusType::Writeback) return r;  // Writebacks are not snooped
+
+    CacheLine& l = lines_[indexOf(req.addr)];
+    if (!holds(l, req.addr)) return r;  // I: nothing to do
+
+    r.shared = true;
+    switch (l.state) {
+        case MesiState::M:
+        case MesiState::E: {
+            const bool was_m = (l.state == MesiState::M);
+            MESI_ASSERT(req.type != BusType::BusUpgr,
+                        "BusUpgr seen while this cache holds the line in " << toChar(l.state)
+                            << " (requester in S means nobody else is in M or E), addr 0x"
+                            << std::hex << req.addr);
+            r.has_modified = was_m;
+            r.supply_data  = true;  // cache-to-cache
+            r.data         = l.data;
+            if (req.type == BusType::BusRd) {
+                l.state = MesiState::S;  // M: bus also writes the data to memory (flush)
+            } else {                     // BusRdX
+                invalidate(l);
+                if (stats_) ++stats_->invalidations;
+            }
+            break;
+        }
+        case MesiState::S: {
+            if (req.type != BusType::BusRd) {  // BusRdX or BusUpgr
+                invalidate(l);
+                if (stats_) ++stats_->invalidations;
+            }
+            // S copies never supply data; shared is already asserted
+            break;
+        }
+        case MesiState::I: break;
+    }
+    return r;
 }
 
 // ============================================================================

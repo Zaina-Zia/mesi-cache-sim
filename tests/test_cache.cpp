@@ -230,6 +230,16 @@ static void test_inc_paths() {
     assert(b3.n(BusType::BusUpgr) == 1);
 }
 
+// INC uses the data held at completion, not at request time (plan 4.5).
+static void test_inc_uses_data_at_completion() {
+    Cache c0(0), c1(1); FakeBus bus; bus.caches = {&c0, &c1};
+    run(c1, bus, mk(1, CpuOp::STORE, 0x100, 10));             // c1: M, value 10
+    assert(!c0.onCpuRequest(mk(0, CpuOp::INC, 0x100)).ready); // c0 raises BusRdX
+    bus.step(0);                                               // c1 supplies 10
+    assert(c0.onCpuRequest(mk(0, CpuOp::INC, 0x100)).rdata == 11);
+    assert(c1.stateOf(0x100) == MesiState::I);
+}
+
 // ---------------------------------------------------------------------------
 // A1.7 eviction
 // ---------------------------------------------------------------------------
@@ -282,6 +292,157 @@ static void test_polling_is_idempotent() {
     assert(!c.busy());
 }
 
+// ---------------------------------------------------------------------------
+// A1B.1 to A1B.3 snoop side (two or three real caches)
+// ---------------------------------------------------------------------------
+static void test_T2_read_sharing() {
+    Stats st; Cache c0(0, &st), c1(1, &st); FakeBus bus; bus.caches = {&c0, &c1}; bus.stats = &st;
+    bus.mem.write(0x100, line(3, 0, 0, 0));
+    run(c0, bus, mk(0, CpuOp::LOAD, 0x100));
+    assert(c0.stateOf(0x100) == MesiState::E);
+    assert(run(c1, bus, mk(1, CpuOp::LOAD, 0x100)) == 3);
+    assert(c0.stateOf(0x100) == MesiState::S && c1.stateOf(0x100) == MesiState::S);
+    assert(st.BusRd == 2 && bus.c2c == 1);
+}
+
+static void test_snoop_M_BusRd_flush() {
+    Cache c0(0), c1(1); FakeBus bus; bus.caches = {&c0, &c1};
+    run(c0, bus, mk(0, CpuOp::STORE, 0x100, 55));
+    assert(run(c1, bus, mk(1, CpuOp::LOAD, 0x100)) == 55);
+    assert(c0.stateOf(0x100) == MesiState::S && c1.stateOf(0x100) == MesiState::S);
+    assert(bus.mem.word(0x100) == 55);  // flushed
+}
+
+static void test_snoop_BusRdX_invalidates() {
+    // M
+    Stats st; Cache c0(0, &st), c1(1, &st); FakeBus bus; bus.caches = {&c0, &c1};
+    run(c0, bus, mk(0, CpuOp::STORE, 0x100, 1));
+    run(c1, bus, mk(1, CpuOp::STORE, 0x104, 2));
+    assert(c0.stateOf(0x100) == MesiState::I && c1.stateOf(0x100) == MesiState::M);
+    Word w; c1.peekWord(0x100, w); assert(w == 1);  // got c0's dirty data
+    assert(bus.mem.word(0x100) == 0);              // memory not updated on BusRdX
+    assert(st.invalidations == 1 && bus.c2c == 1);
+    // E
+    run(c0, bus, mk(0, CpuOp::LOAD, 0x200));
+    assert(c0.stateOf(0x200) == MesiState::E);
+    run(c1, bus, mk(1, CpuOp::STORE, 0x200, 3));
+    assert(c0.stateOf(0x200) == MesiState::I && st.invalidations == 2);
+    // S
+    run(c0, bus, mk(0, CpuOp::LOAD, 0x200));  // c1 M -> S, c0 S
+    Cache c2(2, &st); bus.caches.push_back(&c2);
+    run(c2, bus, mk(2, CpuOp::STORE, 0x200, 4));
+    assert(c0.stateOf(0x200) == MesiState::I && c1.stateOf(0x200) == MesiState::I);
+    assert(st.invalidations == 4);
+}
+
+static void test_snoop_S_BusRd_asserts_shared_no_supply() {
+    Cache c0(0), c1(1), c2(2); FakeBus bus; bus.caches = {&c0, &c1, &c2};
+    bus.mem.write(0x100, line(8, 0, 0, 0));
+    run(c0, bus, mk(0, CpuOp::LOAD, 0x100));
+    run(c1, bus, mk(1, CpuOp::LOAD, 0x100));  // both S now
+    int c2c_before = bus.c2c;
+    assert(run(c2, bus, mk(2, CpuOp::LOAD, 0x100)) == 8);
+    assert(bus.c2c == c2c_before);            // S copies do not supply
+    assert(c2.stateOf(0x100) == MesiState::S);
+}
+
+static void test_snoop_S_BusUpgr_invalidates() {
+    Stats st; Cache c0(0, &st), c1(1, &st); FakeBus bus; bus.caches = {&c0, &c1};
+    run(c0, bus, mk(0, CpuOp::LOAD, 0x100));
+    run(c1, bus, mk(1, CpuOp::LOAD, 0x100));
+    run(c0, bus, mk(0, CpuOp::STORE, 0x100, 5));
+    assert(bus.n(BusType::BusUpgr) == 1);
+    assert(c0.stateOf(0x100) == MesiState::M && c1.stateOf(0x100) == MesiState::I);
+    assert(st.invalidations == 1);
+}
+
+static void test_snoop_impossible_BusUpgr_asserts() {
+    Cache c0(0); FakeBus bus; bus.caches = {&c0};
+    run(c0, bus, mk(0, CpuOp::LOAD, 0x100));  // E
+    bool threw = false;
+    try { c0.snoop(BusReq{1, BusType::BusUpgr, 0x100, {}}); } catch (const std::logic_error&) { threw = true; }
+    assert(threw);
+    run(c0, bus, mk(0, CpuOp::STORE, 0x100, 1));  // M
+    threw = false;
+    try { c0.snoop(BusReq{1, BusType::BusUpgr, 0x100, {}}); } catch (const std::logic_error&) { threw = true; }
+    assert(threw);
+}
+
+static void test_writeback_not_snooped() {
+    Cache c0(0); FakeBus bus; bus.caches = {&c0};
+    run(c0, bus, mk(0, CpuOp::STORE, 0x100, 1));
+    SnoopResp r = c0.snoop(BusReq{1, BusType::Writeback, 0x100, {}});
+    assert(!r.shared && !r.supply_data && c0.stateOf(0x100) == MesiState::M);
+}
+
+// ---------------------------------------------------------------------------
+// A2A.1 grant-time rule
+// ---------------------------------------------------------------------------
+static void test_T6_upgrade_race() {
+    Stats st; Cache c0(0, &st), c1(1, &st); FakeBus bus; bus.caches = {&c0, &c1}; bus.stats = &st;
+    run(c0, bus, mk(0, CpuOp::LOAD, 0x100));
+    run(c1, bus, mk(1, CpuOp::LOAD, 0x100));
+    // both want to write at the same time
+    assert(!c0.onCpuRequest(mk(0, CpuOp::STORE, 0x100, 7)).ready);
+    assert(!c1.onCpuRequest(mk(1, CpuOp::STORE, 0x100, 9)).ready);
+    assert(c0.busRequest().type == BusType::BusUpgr && c1.busRequest().type == BusType::BusUpgr);
+    bus.step(0);                               // core 0 wins, c1 -> I while waiting
+    assert(c1.stateOf(0x100) == MesiState::I);
+    bus.step(1);                               // c1's BusUpgr converted to BusRdX
+    assert(c0.onCpuRequest(mk(0, CpuOp::STORE, 0x100, 7)).ready);
+    assert(c1.onCpuRequest(mk(1, CpuOp::STORE, 0x100, 9)).ready);
+    assert(st.BusRd == 2 && st.BusUpgr == 1 && st.BusRdX == 1);
+    assert(bus.c2c == 2 && st.invalidations == 2);
+    assert(c0.stateOf(0x100) == MesiState::I && c1.stateOf(0x100) == MesiState::M);
+    Word w; c1.peekWord(0x100, w); assert(w == 9);
+}
+
+static void test_writeback_cancelled_after_snoop() {
+    Stats st; Cache c0(0, &st), c1(1, &st); FakeBus bus; bus.caches = {&c0, &c1}; bus.stats = &st;
+    run(c0, bus, mk(0, CpuOp::STORE, 0x100, 7));                 // c0: 0x100 M
+    assert(!c0.onCpuRequest(mk(0, CpuOp::STORE, 0x200, 9)).ready);  // c0 wants to evict 0x100
+    assert(c0.busRequest().type == BusType::Writeback);
+    assert(!c1.onCpuRequest(mk(1, CpuOp::LOAD, 0x100)).ready);
+    bus.step(1);                                                 // c1's BusRd wins: c0 flushes, M -> S
+    assert(bus.mem.word(0x100) == 7 && c0.stateOf(0x100) == MesiState::S);
+    assert(c1.onCpuRequest(mk(1, CpuOp::LOAD, 0x100)).rdata == 7);
+    bus.step(0);                                                 // Writeback cancelled
+    assert(bus.cancelled == 1 && c0.stateOf(0x100) == MesiState::I);
+    assert(c0.busRequest().type == BusType::BusRdX);
+    bus.step(0);                                                 // the fill
+    assert(c0.onCpuRequest(mk(0, CpuOp::STORE, 0x200, 9)).ready);
+    assert(c0.stateOf(0x200) == MesiState::M && st.Writeback == 0);
+}
+
+static void test_snoop_finds_victim_during_writeback_wait() {
+    Cache c0(0), c1(1); FakeBus bus; bus.caches = {&c0, &c1};
+    run(c0, bus, mk(0, CpuOp::STORE, 0x100, 5));
+    assert(!c0.onCpuRequest(mk(0, CpuOp::LOAD, 0x200)).ready);   // Writeback pending
+    assert(!c1.onCpuRequest(mk(1, CpuOp::STORE, 0x100, 6)).ready);
+    bus.step(1);                                                 // BusRdX takes the M victim
+    assert(c0.stateOf(0x100) == MesiState::I);
+    assert(c1.onCpuRequest(mk(1, CpuOp::STORE, 0x100, 6)).ready);
+    Word w; c1.peekWord(0x100, w); assert(w == 6);
+    bus.step(0);                                                 // cancelled
+    bus.step(0);                                                 // BusRd 0x200
+    assert(c0.onCpuRequest(mk(0, CpuOp::LOAD, 0x200)).ready);
+    assert(bus.n(BusType::Writeback) == 0);
+}
+
+static void test_T3_counter_two_caches() {
+    Cache c0(0), c1(1); FakeBus bus; bus.caches = {&c0, &c1};
+    CpuReq r0 = mk(0, CpuOp::INC, 0x100), r1 = mk(1, CpuOp::INC, 0x100);
+    int done0 = 0, done1 = 0, turn = 0;
+    while (done0 < 100 || done1 < 100) {
+        if (done0 < 100 && c0.onCpuRequest(r0).ready) ++done0;
+        if (done1 < 100 && c1.onCpuRequest(r1).ready) ++done1;
+        bus.step(turn); turn ^= 1;  // alternate priority, like round robin
+    }
+    Word v = 0;
+    if (!c0.peekWord(0x100, v) || c0.stateOf(0x100) != MesiState::M) c1.peekWord(0x100, v);
+    assert(v == 200);
+}
+
 int main() {
     RUN_TEST(test_address_split);
     RUN_TEST(test_read_miss_no_sharer_installs_E);
@@ -293,10 +454,22 @@ int main() {
     RUN_TEST(test_write_hit_S_BusUpgr_to_M);
     RUN_TEST(test_write_hit_M_silent);
     RUN_TEST(test_inc_paths);
+    RUN_TEST(test_inc_uses_data_at_completion);
     RUN_TEST(test_T5_eviction_writeback);
     RUN_TEST(test_clean_victim_dropped_silently);
     RUN_TEST(test_T1_hit_rate);
     RUN_TEST(test_polling_is_idempotent);
+    RUN_TEST(test_T2_read_sharing);
+    RUN_TEST(test_snoop_M_BusRd_flush);
+    RUN_TEST(test_snoop_BusRdX_invalidates);
+    RUN_TEST(test_snoop_S_BusRd_asserts_shared_no_supply);
+    RUN_TEST(test_snoop_S_BusUpgr_invalidates);
+    RUN_TEST(test_snoop_impossible_BusUpgr_asserts);
+    RUN_TEST(test_writeback_not_snooped);
+    RUN_TEST(test_T6_upgrade_race);
+    RUN_TEST(test_writeback_cancelled_after_snoop);
+    RUN_TEST(test_snoop_finds_victim_during_writeback_wait);
+    RUN_TEST(test_T3_counter_two_caches);
     std::cout << "\nAll cache tests passed.\n";
     return 0;
 }
