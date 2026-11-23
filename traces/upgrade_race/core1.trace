@@ -1,0 +1,3 @@
+# T6: Core 1 reads at cycle 50, stores at cycle 100
+50 LOAD 0x100 -
+100 STORE 0x100 9
