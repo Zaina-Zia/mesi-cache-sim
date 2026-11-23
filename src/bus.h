@@ -1,7 +1,6 @@
 // bus.h - bus request types, snoop response, arbiter, atomic bus (owner: Zaina).
 #pragma once
 #include <array>
-#include <optional>
 #include <vector>
 
 #include "config.h"
@@ -13,6 +12,7 @@ struct Stats;   // Hiba
 
 enum class BusType { BusRd, BusRdX, BusUpgr, Writeback };
 
+// Same type as in cache.h (a repeated alias of one type is legal C++).
 using LineData = std::array<Word, cfg::WORDS_PER_LINE>;
 
 // Cache -> Bus. addr is the line-aligned address; data is used by Writeback only.
@@ -25,9 +25,9 @@ struct BusReq {
 
 // Cache -> Bus, answer to snoop().
 struct SnoopResp {
-    bool     shared      = false;  // I hold a valid copy
-    bool     has_modified = false; // my copy was M (memory is stale)
-    bool     supply_data = false;  // I (an M or E owner) supply the line
+    bool     shared       = false;  // this cache held a valid copy at grant
+    bool     has_modified = false;  // this cache held the line in M
+    bool     supply_data  = false;  // this cache supplies the line (M or E owner)
     LineData data{};
 };
 
@@ -43,31 +43,34 @@ private:
     int ptr_ = 0;
 };
 
-// Atomic bus: one transaction in flight. Grant cycle is the serialization point (4.2):
-// arbitrate -> requester onGrant() -> snoop() on all others -> merge -> pick data
-// source -> busy countdown -> deliver fill.
+// Atomic bus: one transaction in flight. The grant cycle is the serialization point
+// (plan 4.2): arbitrate -> requester onGrant() -> snoop() on all others -> merge ->
+// pick data source -> stay busy N cycles -> onBusComplete() on the requester.
+// The bus polls the caches (hasBusRequest/busRequest); caches never push.
 class Bus {
 public:
-    Bus(int n_cores, Memory& mem, Stats& stats, Checker& checker);
+    Bus(int n_cores, Memory& mem, Stats& stats, Checker* checker = nullptr);
 
     void attachCache(int core_id, Cache* c);
 
-    // A cache posts its (single) outstanding request. May be cancelled/converted
-    // later through onGrant().
-    void request(const BusReq& r);
-    bool hasPending(int core_id) const { return pending_[core_id].has_value(); }
-    bool busy() const { return remaining_ > 0; }
+    void tick(Cycle now);  // step 3 of the tick order
 
-    void tick();  // step 3 of the tick order
+    bool    busy() const { return remaining_ > 0; }
+    int     owner() const { return busy() ? cur_.core_id : -1; }  // for VCD / tests
+    BusType currentType() const { return cur_.type; }
 
 private:
-    int  n_;
+    void grantNext();
+    void launch(const BusReq& req);
+    void snoopAll(const BusReq& req);
+    void complete(Cycle now);
+
+    int      n_;
     Memory&  mem_;
     Stats&   stats_;
-    Checker& checker_;
+    Checker* checker_;  // may be null (unit tests)
     Arbiter  arb_;
     std::vector<Cache*> caches_;
-    std::vector<std::optional<BusReq>> pending_;
 
     // transaction in flight
     BusReq    cur_{};
