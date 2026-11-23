@@ -13,9 +13,7 @@ struct Stats;   // Hiba
 
 enum class BusType { BusRd, BusRdX, BusUpgr, Writeback };
 
-struct LineData {
-    std::array<Word, cfg::WORDS_PER_LINE> w{};
-};
+using LineData = std::array<Word, cfg::WORDS_PER_LINE>;
 
 // Cache -> Bus. addr is the line-aligned address; data is used by Writeback only.
 struct BusReq {
