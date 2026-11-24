@@ -1,0 +1,26 @@
+# Bug and Verification Tracking Log
+
+**Log Owner:** Hiba Rafique (501846)  
+**Project:** CS-339 Computer Architecture – MESI Cache Simulator  
+**Reference:** MESI Master Plan v2, Tasks H1B.3 & H2A.2  
+
+---
+
+## 1. End-to-End Test Verification Status (Core Deliverables T1 to T6)
+
+| Test ID | Test Directory | Run Date | Expected Outcome (Plan Section 8) | Actual Simulator Result | Status | Verification Notes |
+|:---|:---|:---|:---|:---|:---:|:---|
+| **T1** | `traces/private_data` | 24 Nov 2026 | Per core: BusRd = 4, BusRdX = 0, BusUpgr = 0, 44 hits, 4 misses (91.7% hit rate). Zero coherence traffic. | Core 0: 44 hits, 4 misses (91.7%). Core 1: 44 hits, 4 misses (91.7%). Total BusRd = 8, BusRdX = 0, BusUpgr = 0, c2c = 0, inv = 0. Total cycles = 131. | **PASS** | Validates silent `E -> M` upgrade with zero bus traffic. |
+| **T2** | `traces/read_sharing` | 24 Nov 2026 | BusRd = 2, c2c = 1 (Core 0 supplies from E). Final state: `STATE 0 0x100 S`, `STATE 1 0x100 S`. Total cycles ~55. | BusRd = 2, c2c = 1, Memory Reads = 1. Core 0: 1 miss, Core 1: 1 miss. Final states verified S. Total cycles = 55. | **PASS** | Core 0 supplies line via cache-to-cache transfer; memory access bypassed. |
+| **T3** | `traces/shared_counter` | 24 Nov 2026 | Both cores: 100 x `INC 0x100`. Final `VALUE 0x100 200` exactly. Heavy BusRdX / BusUpgr and c2c traffic. All invariants hold. | Final counter = 200. Total cycles = 409, Bus busy = 408 (99.8%). BusRdX = 100, invalidations = 99, c2c = 99. Each core: 50 hits, 50 misses. | **PASS** | Atomic `INC` guarantees sequential consistency with no lost updates. |
+| **T4** | `traces/producer_consumer` | 24 Nov 2026 | Producer writes flag at 0x410. Consumer spins via `WAIT 0x410 1`, then reads data 0x300 expecting 42. No stale data. | `VALUE 0x300 42`, `VALUE 0x410 1`. Total cycles = 37. Consumer successfully unblocks on invalidation. All invariants hold. | **PASS** | Spin-wait (`WAIT`) polling resolves cleanly without timeout. |
+| **T5** | `traces/eviction_writeback` | 24 Nov 2026 | STORE 0x100, STORE 0x200, LOAD 0x100. Writeback = 2, BusRdX = 2, BusRd = 1. Memory read gets 7 back. | Writeback = 2, BusRdX = 2, BusRd = 1, Memory writes = 2, Memory reads = 3. Final values 0x100=7, 0x200=9. Total cycles = 59. | **PASS** | Dirty victim in `M` completes Writeback before line allocation. |
+| **T6** | `traces/upgrade_race` | 24 Nov 2026 | Simultaneous STORE 0x100 at cycle 100 from state `S`. Arbiter grants Core 0; Core 1's `BusUpgr` dynamically converts to `BusRdX`. Final: `VALUE 0x100 9`, Core 1 in `M`, Core 0 in `I`. | BusRd = 2, BusUpgr = 1, BusRdX = 1, c2c = 2, inv = 2. Final values and states match expect.txt exactly. Total cycles = 107. | **PASS** | Grant-time conversion rule (`onGrant()`) handles upgrade race flawlessly. |
+
+---
+
+## 2. Issues and Bugs Log
+
+| Bug ID | Date Logged | Found By | Component | Description / Mismatch | Owner | Resolution / Status |
+|:---|:---|:---|:---|:---|:---:|:---|
+| **BUG-01** | 23 Nov 2026 | Aiman | `Stats::writeCsv` / `test_core.cpp` | `test_stats_and_csv` failed assertion at line 225. If an empty 0-byte `test_stats.csv` existed prior to test execution, `check.good()` returned `true`, causing `writeCsv()` to incorrectly assume the CSV header was already written, producing a headerless CSV. | Hiba | **RESOLVED**: Updated `Stats::writeCsv()` in `src/stats.cpp` to check `tellg() > 0` (file content size > 0) rather than mere existence. Added unit test for 0-byte file edge case in `test_core.cpp`. |
