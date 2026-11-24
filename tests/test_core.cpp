@@ -215,15 +215,35 @@ static void test_stats_and_csv() {
     std::string csv_path = "test_stats.csv";
     std::remove(csv_path.c_str());
 
+    // 1. Write to non-existent file
     s.writeCsv(csv_path, "T1", "MESI", 2);
 
-    std::ifstream in(csv_path);
-    assert(in.is_open());
-    std::string header, row;
-    std::getline(in, header);
-    std::getline(in, row);
-    assert(header == "test,protocol,cores,total_cycles,bus_busy_cycles,BusRd,BusRdX,BusUpgr,Writeback,invalidations,c2c,mem_reads,mem_writes,c0_hits,c0_misses,c1_hits,c1_misses");
-    assert(row.find("T1,MESI,2,150,30,4,2,1,1,2,1,5,2,40,4,30,6") != std::string::npos);
+    {
+        std::ifstream in(csv_path);
+        assert(in.is_open());
+        std::string header, row;
+        std::getline(in, header);
+        std::getline(in, row);
+        assert(header == "test,protocol,cores,total_cycles,bus_busy_cycles,BusRd,BusRdX,BusUpgr,Writeback,invalidations,c2c,mem_reads,mem_writes,c0_hits,c0_misses,c1_hits,c1_misses");
+        assert(row.find("T1,MESI,2,150,30,4,2,1,1,2,1,5,2,40,4,30,6") != std::string::npos);
+    }
+    std::remove(csv_path.c_str());
+
+    // 2. Write to existing 0-byte file (edge case where empty file already exists)
+    {
+        std::ofstream empty_f(csv_path);  // creates 0-byte file
+    }
+    s.writeCsv(csv_path, "T1", "MESI", 2);
+
+    {
+        std::ifstream in(csv_path);
+        assert(in.is_open());
+        std::string header, row;
+        std::getline(in, header);
+        std::getline(in, row);
+        assert(header == "test,protocol,cores,total_cycles,bus_busy_cycles,BusRd,BusRdX,BusUpgr,Writeback,invalidations,c2c,mem_reads,mem_writes,c0_hits,c0_misses,c1_hits,c1_misses");
+        assert(row.find("T1,MESI,2,150,30,4,2,1,1,2,1,5,2,40,4,30,6") != std::string::npos);
+    }
 
     std::remove(csv_path.c_str());
     std::cout << "[PASS] test_stats_and_csv\n";

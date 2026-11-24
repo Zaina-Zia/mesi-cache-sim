@@ -80,10 +80,12 @@ void Stats::writeCsv(const std::string& filepath,
                      const std::string& test_name,
                      const std::string& protocol,
                      int num_cores) const {
-    bool file_exists = false;
+    bool needs_header = true;
     {
-        std::ifstream check(filepath);
-        file_exists = check.good();
+        std::ifstream check(filepath, std::ios::binary | std::ios::ate);
+        if (check.is_open() && check.tellg() > 0) {
+            needs_header = false;  // File exists and already has content
+        }
     }
 
     std::ofstream out(filepath, std::ios::app);
@@ -92,8 +94,8 @@ void Stats::writeCsv(const std::string& filepath,
         return;
     }
 
-    // Write header if creating new file
-    if (!file_exists) {
+    // Write header if file was newly created or empty
+    if (needs_header) {
         out << "test,protocol,cores,total_cycles,bus_busy_cycles,"
             << "BusRd,BusRdX,BusUpgr,Writeback,invalidations,c2c,"
             << "mem_reads,mem_writes,c0_hits,c0_misses,c1_hits,c1_misses";
