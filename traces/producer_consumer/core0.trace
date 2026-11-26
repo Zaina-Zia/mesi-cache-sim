@@ -1,3 +1,2 @@
-# T4: Producer writes data, then signals flag
 0 STORE 0x300 42
 0 STORE 0x410 1

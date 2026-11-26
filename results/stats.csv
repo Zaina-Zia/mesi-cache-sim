@@ -5,3 +5,6 @@ shared_counter,mesi,2,409,408,0,100,0,0,99,99,1,0,50,50,50,50
 producer_consumer,mesi,2,37,36,3,2,0,0,1,3,2,2,0,2,0,3
 eviction_writeback,mesi,2,59,58,1,2,0,2,0,0,3,2,0,3,0,0
 upgrade_race,mesi,2,107,22,2,1,1,0,2,2,1,0,0,2,0,2
+false_sharing,mesi,2,409,408,0,100,0,0,99,99,1,0,50,50,50,50
+false_sharing_padded,mesi,2,123,24,0,2,0,0,0,0,2,0,99,1,99,1
+counter_nonatomic,mesi,2,115,16,2,0,0,0,0,1,1,0,99,1,99,1

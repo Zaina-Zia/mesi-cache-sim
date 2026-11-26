@@ -1,3 +1,2 @@
-# T4: Consumer spins on flag, then reads data
 0 WAIT 0x410 1
 0 LOAD 0x300 42
