@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""
+plot_stats.py - Reads results/stats.csv and generates comparison plots (owner: Hiba).
+Reference: MESI Master Plan v2, Section 7.4 (Task H2A.3) & Section 9.
+"""
+
+import csv
+import sys
+from pathlib import Path
+import matplotlib.pyplot as plt
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+CSV_PATH = BASE_DIR / "results" / "stats.csv"
+RESULTS_DIR = BASE_DIR / "results"
+
+
+def read_stats(csv_file):
+    rows = []
+    if not csv_file.exists():
+        print(f"Error: {csv_file} does not exist. Run simulations first.")
+        return rows
+
+    with open(csv_file, "r") as f:
+        reader = csv.DictReader(f)
+        for r in reader:
+            rows.append(r)
+    return rows
+
+
+def print_ascii_summary(rows):
+    print("\n" + "=" * 90)
+    print(f"{'Test':<22} {'Proto':<6} {'Cores':<6} {'Cycles':<10} {'BusBusy':<10} {'Hits (c0/c1)':<16} {'Misses (c0/c1)'}")
+    print("-" * 90)
+    for r in rows:
+        test = r.get("test", "unknown")
+        proto = r.get("protocol", "MESI")
+        cores = r.get("cores", "2")
+        cycles = r.get("total_cycles", "0")
+        busy = r.get("bus_busy_cycles", "0")
+        c0_h = r.get("c0_hits", "0")
+        c1_h = r.get("c1_hits", "0")
+        c0_m = r.get("c0_misses", "0")
+        c1_m = r.get("c1_misses", "0")
+
+        hits = f"{c0_h}/{c1_h}"
+        misses = f"{c0_m}/{c1_m}"
+        print(f"{test:<22} {proto:<6} {cores:<6} {cycles:<10} {busy:<10} {hits:<16} {misses}")
+    print("=" * 90 + "\n")
+
+
+def generate_plots(rows):
+    if not rows:
+        return
+
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    tests = [r["test"] for r in rows]
+
+    # Style configuration
+    plt.style.use('tableau-colorblind10' if 'tableau-colorblind10' in plt.style.available else 'default')
+
+    # 1. Bus Transactions by Type (Stacked Bar Chart)
+    bus_rd = [int(r.get("BusRd", 0)) for r in rows]
+    bus_rdx = [int(r.get("BusRdX", 0)) for r in rows]
+    bus_upgr = [int(r.get("BusUpgr", 0)) for r in rows]
+    wb = [int(r.get("Writeback", 0)) for r in rows]
+
+    fig, ax = plt.subplots(figsize=(10, 6))
+    ax.bar(tests, bus_rd, label="BusRd (Read Miss)", color="#1f77b4")
+    ax.bar(tests, bus_rdx, bottom=bus_rd, label="BusRdX (Write Miss)", color="#ff7f0e")
+    bottom_upgr = [bus_rd[i] + bus_rdx[i] for i in range(len(tests))]
+    ax.bar(tests, bus_upgr, bottom=bottom_upgr, label="BusUpgr (Upgrade S->M)", color="#2ca02c")
+    bottom_wb = [bottom_upgr[i] + bus_upgr[i] for i in range(len(tests))]
+    ax.bar(tests, wb, bottom=bottom_wb, label="Writeback (Eviction)", color="#d62728")
+
+    ax.set_ylabel("Granted Bus Transactions", fontsize=11, fontweight="bold")
+    ax.set_title("Bus Transactions by Type Across Benchmark Tests (MESI)", fontsize=13, fontweight="bold")
+    ax.legend(frameon=True)
+    plt.xticks(rotation=30, ha="right")
+    ax.grid(axis='y', linestyle='--', alpha=0.6)
+    plt.tight_layout()
+    out1 = RESULTS_DIR / "bus_transactions.png"
+    plt.savefig(out1, dpi=300)
+    plt.close()
+    print(f"Generated: {out1}")
+
+    # 2. Per-Core Cache Hit Rates (%)
+    def hit_rate(h_str, m_str):
+        h = float(h_str) if h_str else 0.0
+        m = float(m_str) if m_str else 0.0
+        return (100.0 * h / (h + m)) if (h + m) > 0 else 0.0
+
+    c0_rates = [hit_rate(r.get("c0_hits"), r.get("c0_misses")) for r in rows]
+    c1_rates = [hit_rate(r.get("c1_hits"), r.get("c1_misses")) for r in rows]
+
+    fig, ax = plt.subplots(figsize=(10, 6))
+    x = range(len(tests))
+    width = 0.35
+    ax.bar([p - width/2 for p in x], c0_rates, width, label="Core 0 Hit Rate (%)", color="#3366cc")
+    ax.bar([p + width/2 for p in x], c1_rates, width, label="Core 1 Hit Rate (%)", color="#dc3912")
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(tests, rotation=30, ha="right")
+    ax.set_ylabel("Hit Rate (%)", fontsize=11, fontweight="bold")
+    ax.set_ylim(0, 105)
+    ax.set_title("L1 Cache Hit Rates per Core Across Benchmarks", fontsize=13, fontweight="bold")
+    ax.legend(frameon=True)
+    ax.grid(axis='y', linestyle='--', alpha=0.6)
+    plt.tight_layout()
+    out2 = RESULTS_DIR / "hit_rates.png"
+    plt.savefig(out2, dpi=300)
+    plt.close()
+    print(f"Generated: {out2}")
+
+    # 3. Execution Cycles & Bus Busy Cycles
+    total_cycles = [int(r.get("total_cycles", 0)) for r in rows]
+    bus_busy = [int(r.get("bus_busy_cycles", 0)) for r in rows]
+
+    fig, ax = plt.subplots(figsize=(10, 6))
+    ax.bar([p - width/2 for p in x], total_cycles, width, label="Total Cycles", color="#4b0082")
+    ax.bar([p + width/2 for p in x], bus_busy, width, label="Bus Busy Cycles", color="#e7711b")
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(tests, rotation=30, ha="right")
+    ax.set_ylabel("Cycles", fontsize=11, fontweight="bold")
+    ax.set_title("Execution Cycles & Interconnect Contention Across Benchmarks", fontsize=13, fontweight="bold")
+    ax.legend(frameon=True)
+    ax.grid(axis='y', linestyle='--', alpha=0.6)
+    plt.tight_layout()
+    out3 = RESULTS_DIR / "cycles.png"
+    plt.savefig(out3, dpi=300)
+    plt.close()
+    print(f"Generated: {out3}")
+
+
+def main():
+    csv_file = Path(sys.argv[1]) if len(sys.argv) > 1 else CSV_PATH
+    rows = read_stats(csv_file)
+    if rows:
+        print_ascii_summary(rows)
+        generate_plots(rows)
+    else:
+        print("No stats data found to plot.")
+
+
+if __name__ == "__main__":
+    main()

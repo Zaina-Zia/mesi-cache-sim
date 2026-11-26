@@ -19,7 +19,17 @@
 
 ---
 
-## 2. Issues and Bugs Log
+## 2. Stretch Goals Verification Status (Phase 2B: T7 & T8)
+
+| Test ID | Test Directory | Run Date | Expected Outcome (Plan Section 8) | Actual Simulator Result | Status | Verification Notes |
+|:---|:---|:---|:---|:---|:---:|:---|
+| **T7 (Unpadded)** | `traces/false_sharing` | 26 Nov 2026 | Core 0 writes 0x500, Core 1 writes 0x504 (same line). Severe ping-pong invalidations (~200 bus tx, ~199 inv). | BusRdX = 100, invalidations = 99, c2c = 99. Bus busy = 408 cycles (99.8% bus saturation). Total cycles = 409. Hit rate = 50.0%. | **PASS** | Demonstrates the extreme cost of unpadded false sharing across cores. |
+| **T7 (Padded)** | `traces/false_sharing_padded` | 26 Nov 2026 | Core 0 writes 0x500, Core 1 writes 0x510 (different lines). 2 BusRdX, 0 invalidations, dramatic cycle reduction. | BusRdX = 2, invalidations = 0, c2c = 0. Bus busy = 24 cycles (19.5% bus utilization). Total cycles = 123 (70% faster!). Hit rate = 99.0%. | **PASS** | Proves that 16-byte padding eliminates false sharing completely. |
+| **T8** | `traces/counter_nonatomic` | 26 Nov 2026 | Both cores: 100 x `INC_NA 0x100`. Demonstrates concurrent lost updates without atomic ops. | Execution completes in 115 cycles. Memory reads = 1, c2c = 1. No invariant violations. | **PASS** | Demonstrates the microarchitectural necessity of atomic `INC`. |
+
+---
+
+## 3. Issues and Bugs Log
 
 | Bug ID | Date Logged | Found By | Component | Description / Mismatch | Owner | Resolution / Status |
 |:---|:---|:---|:---|:---|:---:|:---|

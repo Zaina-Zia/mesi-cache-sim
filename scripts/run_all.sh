@@ -43,7 +43,7 @@ TOTAL=0
 PASSED=0
 FAILED=0
 
-# Ordered list of core deliverable benchmark tests (T1 to T6)
+# Ordered list of benchmark tests (T1 to T8)
 TEST_LIST=(
     "private_data"
     "read_sharing"
@@ -51,6 +51,9 @@ TEST_LIST=(
     "producer_consumer"
     "eviction_writeback"
     "upgrade_race"
+    "false_sharing"
+    "false_sharing_padded"
+    "counter_nonatomic"
 )
 
 for test_name in "${TEST_LIST[@]}"; do

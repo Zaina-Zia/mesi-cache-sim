@@ -1,2 +1,1 @@
-# Final counter value must equal 200 exactly
 VALUE 0x100 200
