@@ -443,6 +443,110 @@ static void test_T3_counter_two_caches() {
     assert(v == 200);
 }
 
+// ---------------------------------------------------------------------------
+// A2B.1 MSI mode (plan 4.10): no E, so a read miss always installs S
+// ---------------------------------------------------------------------------
+static void test_msi_private_read_installs_S() {
+    Stats st; Cache c(0, &st); FakeBus bus; bus.caches = {&c}; bus.stats = &st;
+    c.setProtocol(Protocol::MSI);
+    assert(c.protocol() == Protocol::MSI);
+    bus.mem.write(0x100, line(4, 0, 0, 0));
+    assert(run(c, bus, mk(0, CpuOp::LOAD, 0x100)) == 4);
+    assert(c.stateOf(0x100) == MesiState::S);                    // no sharer, still S (MESI: E)
+    run(c, bus, mk(0, CpuOp::STORE, 0x100, 5));
+    assert(c.stateOf(0x100) == MesiState::M);
+    assert(bus.n(BusType::BusRd) == 1 && bus.n(BusType::BusUpgr) == 1 && bus.log.size() == 2);
+    assert(st.c0_hits == 0 && st.c0_misses == 2);                // the write to S is a miss
+    Word w; c.peekWord(0x100, w); assert(w == 5);
+}
+
+// T1 pattern on one cache: MSI pays one BusUpgr per line where MESI upgrades E silently.
+static void test_msi_vs_mesi_T1_traffic() {
+    Stats s_mesi, s_msi;
+    Cache mesi(0, &s_mesi), msi(0, &s_msi);
+    msi.setProtocol(Protocol::MSI);
+    assert(mesi.protocol() == Protocol::MESI);                   // default
+    FakeBus b_mesi, b_msi; b_mesi.caches = {&mesi}; b_msi.caches = {&msi};
+    for (int pass = 0; pass < 3; ++pass)                         // LOAD, STORE, LOAD
+        for (Addr a = 0x1000; a <= 0x103C; a += 4) {
+            CpuReq r = (pass == 1) ? mk(0, CpuOp::STORE, a, a) : mk(0, CpuOp::LOAD, a);
+            Word v_mesi = run(mesi, b_mesi, r), v_msi = run(msi, b_msi, r);
+            if (pass == 2) assert(v_mesi == a && v_msi == a);
+        }
+    assert(b_mesi.n(BusType::BusRd) == 4 && b_mesi.n(BusType::BusUpgr) == 0 && b_mesi.log.size() == 4);
+    assert(s_mesi.c0_hits == 44 && s_mesi.c0_misses == 4);
+    assert(b_msi.n(BusType::BusRd) == 4 && b_msi.n(BusType::BusUpgr) == 4 && b_msi.log.size() == 8);
+    assert(s_msi.c0_hits == 40 && s_msi.c0_misses == 8);
+}
+
+// Two MSI caches read one line: both S, and the second fill comes from memory because
+// an S copy never supplies (in MESI the first cache would be E and supply it).
+static void test_msi_never_uses_E_two_cores() {
+    Stats st; Cache c0(0, &st), c1(1, &st); FakeBus bus; bus.caches = {&c0, &c1}; bus.stats = &st;
+    c0.setProtocol(Protocol::MSI);
+    c1.setProtocol(Protocol::MSI);
+    bus.mem.write(0x100, line(20, 0, 0, 0));
+    assert(run(c0, bus, mk(0, CpuOp::LOAD, 0x100)) == 20);
+    assert(c0.stateOf(0x100) == MesiState::S);
+    assert(run(c1, bus, mk(1, CpuOp::LOAD, 0x100)) == 20);
+    assert(c0.stateOf(0x100) == MesiState::S && c1.stateOf(0x100) == MesiState::S);
+    assert(bus.c2c == 0 && bus.mem.reads == 2);                  // no cache-to-cache transfer
+    assert(run(c1, bus, mk(1, CpuOp::INC, 0x100)) == 21);
+    assert(c1.stateOf(0x100) == MesiState::M && c0.stateOf(0x100) == MesiState::I);
+    assert(st.BusRd == 2 && st.BusUpgr == 1 && st.BusRdX == 0 && st.invalidations == 1);
+    Word w; c1.peekWord(0x100, w); assert(w == 21);
+}
+
+// ---------------------------------------------------------------------------
+// A2B.2 four caches
+// ---------------------------------------------------------------------------
+static void test_4cache_BusRdX_invalidates_three_sharers() {
+    Stats st; Cache c0(0, &st), c1(1, &st), c2(2, &st), c3(3, &st);
+    FakeBus bus; bus.caches = {&c0, &c1, &c2, &c3}; bus.stats = &st;
+    bus.mem.write(0x100, line(1, 0, 0, 0));
+    for (Cache* c : {&c0, &c1, &c2}) run(*c, bus, mk(c->id(), CpuOp::LOAD, 0x100));
+    for (Cache* c : {&c0, &c1, &c2}) assert(c->stateOf(0x100) == MesiState::S);
+    assert(st.invalidations == 0);
+    run(c3, bus, mk(3, CpuOp::STORE, 0x100, 9));
+    assert(st.BusRdX == 1 && bus.n(BusType::BusRdX) == 1 && st.invalidations == 3);
+    for (Cache* c : {&c0, &c1, &c2}) assert(c->stateOf(0x100) == MesiState::I);
+    assert(c3.stateOf(0x100) == MesiState::M);
+    Word w; c3.peekWord(0x100, w); assert(w == 9);
+}
+
+static void test_4cache_BusUpgr_invalidates_three_sharers() {
+    Stats st; Cache c0(0, &st), c1(1, &st), c2(2, &st), c3(3, &st);
+    FakeBus bus; bus.caches = {&c0, &c1, &c2, &c3}; bus.stats = &st;
+    bus.mem.write(0x200, line(30, 0, 0, 0));
+    for (Cache* c : bus.caches) run(*c, bus, mk(c->id(), CpuOp::LOAD, 0x200));
+    for (Cache* c : bus.caches) assert(c->stateOf(0x200) == MesiState::S);
+    assert(run(c1, bus, mk(1, CpuOp::INC, 0x200)) == 31);
+    assert(st.BusUpgr == 1 && st.BusRdX == 0 && st.invalidations == 3);
+    assert(c1.stateOf(0x200) == MesiState::M);
+    for (Cache* c : {&c0, &c2, &c3}) assert(c->stateOf(0x200) == MesiState::I);
+}
+
+// Four cores, 50 INCs each on one counter, bus priority rotating like the round robin.
+static void test_4cache_counter() {
+    Stats st; Cache c0(0, &st), c1(1, &st), c2(2, &st), c3(3, &st);
+    FakeBus bus; bus.caches = {&c0, &c1, &c2, &c3}; bus.stats = &st;
+    Cache* cs[4] = {&c0, &c1, &c2, &c3};
+    int done[4] = {0, 0, 0, 0}, turn = 0, guard = 0;
+    while (done[0] < 50 || done[1] < 50 || done[2] < 50 || done[3] < 50) {
+        for (int i = 0; i < 4; ++i)
+            if (done[i] < 50 && cs[i]->onCpuRequest(mk(i, CpuOp::INC, 0x100)).ready) ++done[i];
+        bus.step(turn); turn = (turn + 1) % 4;
+        assert(++guard < 10000);
+    }
+    int n_m = 0; Word v = 0;
+    for (Cache* c : cs) {
+        if (c->stateOf(0x100) == MesiState::M) { ++n_m; c->peekWord(0x100, v); }
+        else assert(c->stateOf(0x100) == MesiState::I);
+    }
+    assert(n_m == 1 && v == 200);
+    for (int i = 0; i < 4; ++i) assert(st.hits(i) + st.misses(i) == 50);
+}
+
 int main() {
     RUN_TEST(test_address_split);
     RUN_TEST(test_read_miss_no_sharer_installs_E);
@@ -470,6 +574,12 @@ int main() {
     RUN_TEST(test_writeback_cancelled_after_snoop);
     RUN_TEST(test_snoop_finds_victim_during_writeback_wait);
     RUN_TEST(test_T3_counter_two_caches);
+    RUN_TEST(test_msi_private_read_installs_S);
+    RUN_TEST(test_msi_vs_mesi_T1_traffic);
+    RUN_TEST(test_msi_never_uses_E_two_cores);
+    RUN_TEST(test_4cache_BusRdX_invalidates_three_sharers);
+    RUN_TEST(test_4cache_BusUpgr_invalidates_three_sharers);
+    RUN_TEST(test_4cache_counter);
     std::cout << "\nAll cache tests passed.\n";
     return 0;
 }
