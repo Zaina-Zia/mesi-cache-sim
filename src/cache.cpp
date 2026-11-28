@@ -95,7 +95,9 @@ void Cache::onBusComplete(const BusReq& req, bool shared, const LineData& data) 
         }
         case BusType::BusRd: {
             MESI_ASSERT(phase_ == Phase::WaitFill && !isWrite(cur_.op), "unexpected BusRd completion");
-            install(l, cur_.addr, data, shared ? MesiState::S : MesiState::E);
+            // E only in MESI with no other copy. MSI has no E (plan 4.10), so a later
+            // write to this line takes the S path and raises BusUpgr.
+            install(l, cur_.addr, data, (!shared && protocol_ == Protocol::MESI) ? MesiState::E : MesiState::S);
             finish(l.data[wordOffset(cur_.addr)]);
             return;
         }
