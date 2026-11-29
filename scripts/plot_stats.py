@@ -132,12 +132,60 @@ def generate_plots(rows):
     print(f"Generated: {out3}")
 
 
+def generate_scaling_plot(rows_2c, rows_4c):
+    """Generates 2-core vs 4-core total cycles comparison graph (Task H2B.4)."""
+    if not rows_2c or not rows_4c:
+        return
+
+    map_2c = {r["test"]: int(r["total_cycles"]) for r in rows_2c}
+    map_4c = {r["test"]: int(r["total_cycles"]) for r in rows_4c}
+
+    labels = []
+    cycles_2c = []
+    cycles_4c = []
+
+    pairs = [
+        ("T3: Shared Counter", "shared_counter", "shared_counter_4c"),
+        ("T7: False Sharing", "false_sharing", "false_sharing_4c"),
+    ]
+    for label, k2, k4 in pairs:
+        if k2 in map_2c and k4 in map_4c:
+            labels.append(label)
+            cycles_2c.append(map_2c[k2])
+            cycles_4c.append(map_4c[k4])
+
+    if not labels:
+        return
+
+    fig, ax = plt.subplots(figsize=(8, 5))
+    x = range(len(labels))
+    width = 0.35
+    ax.bar([p - width/2 for p in x], cycles_2c, width, label="2 Cores", color="#1f77b4")
+    ax.bar([p + width/2 for p in x], cycles_4c, width, label="4 Cores", color="#d62728")
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels, fontsize=11, fontweight="bold")
+    ax.set_ylabel("Total Execution Cycles", fontsize=11, fontweight="bold")
+    ax.set_title("2-Core vs. 4-Core Scaling on Contention Benchmarks", fontsize=13, fontweight="bold")
+    ax.legend(frameon=True)
+    ax.grid(axis='y', linestyle='--', alpha=0.6)
+    plt.tight_layout()
+    out4 = RESULTS_DIR / "scaling_2c_vs_4c.png"
+    plt.savefig(out4, dpi=300)
+    plt.close()
+    print(f"Generated: {out4}")
+
+
 def main():
     csv_file = Path(sys.argv[1]) if len(sys.argv) > 1 else CSV_PATH
     rows = read_stats(csv_file)
     if rows:
         print_ascii_summary(rows)
         generate_plots(rows)
+        csv_4c = RESULTS_DIR / "stats_4c.csv"
+        if csv_4c.exists():
+            rows_4c = read_stats(csv_4c)
+            generate_scaling_plot(rows, rows_4c)
     else:
         print("No stats data found to plot.")
 
