@@ -46,17 +46,24 @@ void Core::handleResponse(const CpuResp& resp) {
         return;
     }
 
-    if (current_req_.op == CpuOp::INC_NA) {
+    if (in_inc_na_) {
         if (!in_inc_na_step2_) {
             // Step 1 (LOAD) finished; now issue Step 2 (STORE loaded + 1)
-            in_inc_na_step2_    = true;
-            current_req_.op     = CpuOp::STORE;
-            current_req_.wdata  = resp.rdata + 1;
-            CpuResp store_resp  = cache_.onCpuRequest(current_req_);
-            stalled_            = !store_resp.ready;
+            in_inc_na_step2_   = true;
+            current_req_.op    = CpuOp::STORE;
+            current_req_.wdata = resp.rdata + 1;
+            CpuResp store_resp = cache_.onCpuRequest(current_req_);
+            if (store_resp.ready) {
+                in_inc_na_       = false;
+                in_inc_na_step2_ = false;
+                stalled_         = false;
+            } else {
+                stalled_ = true;
+            }
             return;
         } else {
             // Step 2 (STORE) finished
+            in_inc_na_       = false;
             in_inc_na_step2_ = false;
             stalled_         = false;
             return;
@@ -113,6 +120,7 @@ void Core::tick() {
                 wait_poll_count_  = 0;
                 current_req_.op   = CpuOp::LOAD;  // Polls are issued as LOADs
             } else if (rec.op == CpuOp::INC_NA) {
+                in_inc_na_        = true;
                 in_inc_na_step2_  = false;
                 current_req_.op   = CpuOp::LOAD;  // Step 1 is LOAD
             }
@@ -128,7 +136,7 @@ void Core::tick() {
     }
 
     // 3. If trace is exhausted and no operations are pending
-    if (!stalled_ && !reader_->hasNext() && !in_wait_) {
+    if (!stalled_ && !reader_->hasNext() && !in_wait_ && !in_inc_na_) {
         finished_ = true;
     }
 
