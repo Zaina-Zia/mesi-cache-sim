@@ -13,7 +13,7 @@
 //   3. Bus calls snoop(req) on every OTHER cache and merges the replies.
 //   4. After the latency, bus calls onBusComplete(req, shared, data) on the requester.
 //        Writeback : data ignored, victim leaves the array, fill request is raised.
-//        BusRd     : install E (shared == false) or S (shared == true).
+//        BusRd     : install E (shared == false) or S (shared == true). MSI: always S.
 //        BusRdX    : install M, apply the write / INC.
 //        BusUpgr   : S -> M, apply the write / INC.
 //   The core keeps calling onCpuRequest() with the same request every cycle until
@@ -24,6 +24,7 @@
 
 class Cache;  // core.h names Cache before this header finishes
 #include "core.h"
+#include "config.h"  // Protocol
 #include "stats.h"
 
 // One cache line of data: 4 words of 4 bytes (plan 4.1).
@@ -73,6 +74,11 @@ public:
     explicit Cache(int core_id = 0, Stats* stats = nullptr);
     virtual ~Cache() = default;
 
+    // ---- Protocol (plan 4.10) ----------------------------------------------
+    // MSI = MESI without E: a read miss always installs S. Set before the first access.
+    void     setProtocol(Protocol p) { protocol_ = p; }
+    Protocol protocol() const { return protocol_; }
+
     // ---- Core side ---------------------------------------------------------
     // Start an access or poll the one in flight. Hits return ready at once.
     // LOAD returns the word. STORE returns rdata 0. INC returns the new value.
@@ -89,7 +95,7 @@ public:
     // ---- Inspection (checker, expect.txt, tests) ---------------------------
     MesiState        stateOf(Addr addr) const;                // I if not present
     bool             peekWord(Addr addr, Word& out) const;    // false if not valid here
-    const CacheLine& lineAt(int index) const { return lines_[index]; }
+    const CacheLine& lineAt(int index) const { return lines_[static_cast<size_t>(index)]; }
     int              id() const { return core_id_; }
     bool             busy() const { return phase_ != Phase::Idle; }
 
@@ -103,8 +109,9 @@ public:
 private:
     enum class Phase { Idle, WaitWriteback, WaitFill, Done };
 
-    int    core_id_;
-    Stats* stats_;
+    int      core_id_;
+    Stats*   stats_;
+    Protocol protocol_ = Protocol::MESI;
     std::array<CacheLine, cache_cfg::NUM_LINES> lines_{};
 
     Phase   phase_    = Phase::Idle;
