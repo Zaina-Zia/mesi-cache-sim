@@ -41,6 +41,7 @@ public:
     }
 
     void setWord(Addr addr, Word val) { mem_[addr] = val; }
+    Word getWord(Addr addr) const { auto it = mem_.find(addr); return (it != mem_.end()) ? it->second : default_read_val_; }
     void setDefaultReadVal(Word val) { default_read_val_ = val; }
     void setLatency(int l) { stall_latency_ = l; }
 
@@ -194,6 +195,30 @@ static void test_core_wait_polling() {
     std::cout << "[PASS] test_core_wait_polling\n";
 }
 
+static void test_core_inc_na() {
+    std::cout << "[RUN] test_core_inc_na...\n";
+    std::string path = "test_inc_na.trace";
+    {
+        std::ofstream out(path);
+        out << "0 INC_NA 0x100 -\n";
+    }
+
+    CacheStub cache(0);
+    cache.setWord(0x100, 10);
+    Core core(0, path, cache);
+
+    // Step 1: LOAD (read current value 10)
+    core.tick();
+    // Step 2: STORE (write incremented value 11)
+    core.tick();
+
+    assert(cache.getWord(0x100) == 11);
+    assert(core.finished());
+
+    std::remove(path.c_str());
+    std::cout << "[PASS] test_core_inc_na\n";
+}
+
 static void test_stats_and_csv() {
     std::cout << "[RUN] test_stats_and_csv...\n";
     Stats s;
@@ -256,6 +281,7 @@ int main() {
     test_core_stall_and_resume();
     test_core_load_mismatch();
     test_core_wait_polling();
+    test_core_inc_na();
     test_stats_and_csv();
     std::cout << "All unit tests passed successfully!\n";
     return 0;

@@ -79,6 +79,7 @@ private:
     Word   wait_target_val_ = 0;
 
     // INC_NA non-atomic increment tracking (stretch T8)
+    bool in_inc_na_       = false;
     bool in_inc_na_step2_ = false;
 
     void handleResponse(const CpuResp& resp);
