@@ -8,19 +8,25 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 file(GLOB SIM_SOURCES CONFIGURE_DEPENDS src/*.cpp)
 
 add_executable(mesi_sim main.cpp ${SIM_SOURCES})
-target_include_directories(mesi_sim PRIVATE src)
-
-# Bus / memory / arbiter timing tests (owner: Zaina)
-add_executable(test_bus tests/test_bus.cpp ${SIM_SOURCES})
-target_include_directories(test_bus PRIVATE src)
-
-if(MSVC)
-  target_compile_options(mesi_sim PRIVATE /W4)
-  target_compile_options(test_bus PRIVATE /W4)
-else()
-  target_compile_options(mesi_sim PRIVATE -Wall -Wextra)
-  target_compile_options(test_bus PRIVATE -Wall -Wextra)
-endif()
 
 enable_testing()
-add_test(NAME test_bus COMMAND test_bus)
+foreach(suite IN ITEMS test_bus test_cache test_core)
+  add_executable(${suite} tests/${suite}.cpp ${SIM_SOURCES})
+  add_test(NAME ${suite} COMMAND ${suite})
+endforeach()
+
+add_test(NAME test_injected_bug
+  COMMAND ${CMAKE_COMMAND}
+    "-DSIM=$<TARGET_FILE:mesi_sim>"
+    "-DTRACE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/traces/upgrade_race"
+    "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_injected_bug.cmake")
+
+foreach(target IN ITEMS mesi_sim test_bus test_cache test_core)
+  target_include_directories(${target} PRIVATE src)
+  if(MSVC)
+    target_compile_options(${target} PRIVATE /W4)
+  else()
+    target_compile_options(${target} PRIVATE -Wall -Wextra)
+  endif()
+endforeach()

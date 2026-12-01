@@ -52,12 +52,16 @@ public:
     Bus(int n_cores, Memory& mem, Stats& stats, Checker* checker = nullptr);
 
     void attachCache(int core_id, Cache* c);
+    void enableBugInjection() { inject_bug_ = true; }
 
     void tick(Cycle now);  // step 3 of the tick order
 
     bool    busy() const { return remaining_ > 0; }
     int     owner() const { return busy() ? cur_.core_id : -1; }  // for VCD / tests
     BusType currentType() const { return cur_.type; }
+
+    // Includes the completion cycle even when busy() has already cleared.
+    const BusReq* occupiedTransaction() const { return occupied_ ? &cur_ : nullptr; }
 
 private:
     void grantNext();
@@ -77,4 +81,6 @@ private:
     SnoopResp merged_{};
     LineData  fill_{};
     int       remaining_ = 0;
+    bool      occupied_ = false;
+    bool      inject_bug_ = false;
 };
