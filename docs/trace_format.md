@@ -64,8 +64,8 @@ Address breakdown according to cache architecture (Plan 4.1):
 - **Cache / Bus Behavior:**
   - If hit (state `M`, `E`, or `S`): completes in 1 cycle locally with no bus transaction.
   - If miss (state `I` or tag mismatch): issues `BusRd`.
-    - If another cache holds a valid copy, that cache responds as supplier (`c2c` fill, 4 cycles). Line installed in state `S`.
-    - If no cache holds a copy, memory supplies the line (12 cycles). Line installed in state `E` (or `S` in MSI mode).
+    - An E or M peer can supply the line directly (`c2c`, 4 cycles). An S peer signals sharing without supplying data. The bus uses memory (12 cycles) when there is no eligible supplier.
+    - The requester installs S if a peer signaled sharing or MSI mode is active. An unshared MESI fill installs E.
 
 ### 3.2 `STORE <addr> <value>`
 - **Description:** Write `<value>` (decimal) to the 4-byte word at `<addr>`.

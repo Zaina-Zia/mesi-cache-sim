@@ -6,6 +6,8 @@ On grant, the bus copies the pending request and invokes the requesting cache's 
 
 The grant cycle is the serialization point. The bus broadcasts BusRd, BusRdX and BusUpgr to all other caches. It merges shared indications, detects multiple data suppliers as a coherence error, and takes fill data from an M or E supplier when one responds. Otherwise, fills read memory. BusUpgr carries no data. Writeback goes directly to memory and skips broadcast.
 
+**Table 5.1. Default bus transaction latencies.**
+
 | Operation | Arbitration | Snoop | Data | Occupied cycles |
 |---|---:|---:|---:|---:|
 | BusRd or BusRdX from memory | 1 | 1 | 10 | 12 |

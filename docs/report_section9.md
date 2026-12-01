@@ -1,75 +1,76 @@
-# Section 9: Results and Discussion
+# Section 9. Results and discussion
 
-**Author:** Hiba Rafique (501846)  
-**Reviewer:** Aiman Ahmad (522128)  
-**Date:** 30 November 2026 (Code Freeze Milestone D9)  
-**Course:** CS-339 Computer Architecture  
+## 9.1 Two-core MESI baseline
 
----
+All nine two-core cases and the two four-core cases passed under both protocols. The MESI runs reproduced every committed field. The MSI runs matched the prior verified outputs. Raw results are available for [two-core MESI](../results/stats.csv), [four-core MESI](../results/stats_4c.csv), [two-core MSI](../results/stats_msi.csv) and [four-core MSI](../results/stats_msi_4c.csv).
 
-## 9.1 Baseline Benchmark Results (T1 to T6)
+**Table 9.1. Two-core MESI timings and traffic. Transaction columns show BusRd / BusRdX / BusUpgr / Writeback.**
 
-All six core deliverable benchmarks executed under the 2-core MESI configuration passed with zero invariant violations and matched the analytical expectations defined in Section 8 of the Master Plan.
+| Case | Cycles | Busy | Transactions | Invalidations | Cache transfers | Memory reads / writes |
+|---|---:|---:|---|---:|---:|---|
+| T1 Private data | 131 | 96 | 8 / 0 / 0 / 0 | 0 | 0 | 8 / 0 |
+| T2 Read sharing | 55 | 16 | 2 / 0 / 0 / 0 | 0 | 1 | 1 / 0 |
+| T3 Atomic counter | 409 | 408 | 0 / 100 / 0 / 0 | 99 | 99 | 1 / 0 |
+| T4 Producer-consumer | 37 | 36 | 3 / 2 / 0 / 0 | 1 | 3 | 2 / 2 |
+| T5 Dirty eviction | 59 | 58 | 1 / 2 / 0 / 2 | 0 | 0 | 3 / 2 |
+| T6 Upgrade race | 107 | 22 | 2 / 1 / 1 / 0 | 2 | 2 | 1 / 0 |
+| T7 False sharing | 409 | 408 | 0 / 100 / 0 / 0 | 99 | 99 | 1 / 0 |
+| T7 Padded | 123 | 24 | 0 / 2 / 0 / 0 | 0 | 0 | 2 / 0 |
+| T8 Non-atomic counter | 505 | 502 | 50 / 49 / 49 / 0 | 98 | 98 | 1 / 49 |
 
-| Test ID | Benchmark | Total Cycles | Bus Busy Cycles | Bus Util (%) | BusRd | BusRdX | BusUpgr | Writeback | Invalidations | c2c | Mem Reads | Mem Writes | Core 0 Hit Rate | Core 1 Hit Rate |
-|:---|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **T1** | `private_data` | 131 | 96 | 73.3% | 8 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 91.7% (44/48) | 91.7% (44/48) |
-| **T2** | `read_sharing` | 55 | 16 | 29.1% | 2 | 0 | 0 | 0 | 0 | 1 | 1 | 0 | 0.0% (0/1) | 0.0% (0/1) |
-| **T3** | `shared_counter` | 409 | 408 | 99.8% | 0 | 100 | 0 | 0 | 99 | 99 | 1 | 0 | 50.0% (50/100) | 50.0% (50/100) |
-| **T4** | `producer_consumer` | 37 | 36 | 97.3% | 3 | 2 | 0 | 0 | 1 | 3 | 2 | 2 | 0.0% (0/2) | 0.0% (0/3) |
-| **T5** | `eviction_writeback` | 59 | 58 | 98.3% | 1 | 2 | 0 | 2 | 0 | 0 | 3 | 2 | 0.0% (0/3) | N/A |
-| **T6** | `upgrade_race` | 107 | 22 | 20.6% | 2 | 1 | 1 | 0 | 2 | 2 | 1 | 0 | 0.0% (0/2) | 0.0% (0/2) |
+![Granted bus transactions by type for two-core MESI](../results/bus_transactions.png)
 
-### Key Observations (Baseline)
-1. **Silent Exclusive-to-Modified (`E -> M`) Optimization (T1):**  
-   In `private_data`, each core read 16 private words (4 cache lines), modified all 16, and verified them. Because no other core cached those addresses, the initial `BusRd` misses installed all lines in state `Exclusive` (`E`). Consequently, all 16 subsequent stores upgraded silently from `E` to `M` with **0 `BusUpgr` transactions and 0 invalidations**, achieving a **91.7% hit rate** per core.
-2. **Cache-to-Cache (`c2c`) Latency Advantage (T2):**  
-   Core 0 fetched `0x100` from memory in 12 cycles (`E`). When Core 1 requested `0x100` at cycle 50, Core 0 snooped the `BusRd`, supplied the line directly via `c2c` in **4 cycles** (saving 8 cycles over main memory), and both caches settled in `Shared` (`S`).
-3. **Grant-Time Race Resolution (T6):**  
-   Both cores held `0x100` in `S` and requested `BusUpgr` simultaneously at cycle 100. The round-robin arbiter granted Core 0 first (`BusUpgr`, 2 cycles), invalidating Core 1's copy. When Core 1 won the bus next, `onGrant()` detected that its copy was now `I` and dynamically converted the request into a `BusRdX` (4-cycle `c2c` fetch from Core 0), preventing a lost invalidation or stale write.
+*Figure 5. Bus transaction counts across the nine two-core MESI workloads.*
 
-![Bus Transactions by Type](../results/bus_transactions.png)
-![Per-Core Cache Hit Rates](../results/hit_rates.png)
-![Execution and Bus Busy Cycles](../results/cycles.png)
+![Per-core L1 hit rates for two-core MESI](../results/hit_rates.png)
 
----
+*Figure 6. Per-core hit rates. T5's idle core has no measured hit rate.*
 
-## 9.2 Stretch Analysis: False Sharing & Cache-Line Padding (T7)
+![Total and bus-busy cycles for two-core MESI](../results/cycles.png)
 
-False sharing occurs when distinct cores modify logically independent variables that happen to reside within the same 16-byte cache line.
+*Figure 7. Total cycles and bus occupancy across the two-core MESI workloads.*
 
-| Variant | Core 0 Addr | Core 1 Addr | Total Cycles | Bus Busy (%) | BusRdX | Invalidations | c2c | Hit Rate |
-|:---|:---|:---|---:|---:|---:|---:|---:|---:|
-| **T7 Unpadded** (`false_sharing`) | `0x500` | `0x504` | 409 | 99.8% (408) | 100 | 99 | 99 | 50.0% |
-| **T7 Padded** (`false_sharing_padded`) | `0x500` | `0x510` | 123 | 19.5% (24) | 2 | 0 | 0 | 99.0% |
+## 9.2 MESI versus MSI
 
-### Discussion
-When Core 0 and Core 1 wrote to adjacent words (`0x500` and `0x504`), the shared 16-byte line ping-ponged back and forth across the bus 99 times, saturating the interconnect at **99.8% utilization** and cutting the hit rate to **50.0%**. By padding Core 1's variable by 16 bytes to `0x510` (placing it on a separate cache line), invalidations dropped from **99 to 0**, granted bus transactions dropped by **98%** (100 to 2), hit rate jumped to **99.0%**, and total execution time improved from **409 cycles to 123 cycles (a 3.33x speedup)**.
+**Table 9.2. Protocol comparison. Each cell lists MESI / MSI.**
 
----
+| Two-core workload | Total cycles | Busy cycles | BusUpgr | Cache transfers |
+|---|---|---|---|---|
+| T1 Private data | 131 / 135 | 96 / 112 | 0 / 8 | 0 / 0 |
+| T2 Read sharing | 55 / 63 | 16 / 24 | 0 / 0 | 1 / 0 |
+| T3 Atomic counter | 409 / 409 | 408 / 408 | 0 / 0 | 99 / 99 |
+| T4 Producer-consumer | 37 / 45 | 36 / 44 | 0 / 0 | 3 / 2 |
+| T5 Dirty eviction | 59 / 59 | 58 / 58 | 0 / 0 | 0 / 0 |
+| T6 Upgrade race | 107 / 107 | 22 / 30 | 1 / 1 | 2 / 1 |
+| T7 False sharing | 409 / 409 | 408 / 408 | 0 / 0 | 99 / 99 |
+| T7 Padded | 123 / 123 | 24 / 24 | 0 / 0 | 0 / 0 |
+| T8 Non-atomic counter | 505 / 521 | 502 / 520 | 49 / 50 | 98 / 99 |
 
-## 9.3 Stretch Analysis: Atomic `INC` vs. Non-Atomic `INC_NA` (T3 vs. T8)
+In T1, each of the eight private lines gets one silent E-to-M transition, on its first store. The remaining stores hit in M. MSI uses one BusUpgr on each of those first writes, producing 40 hits and eight misses per core versus 44 hits and four misses in MESI. In T2 the second reader receives data from an E owner in MESI. In MSI the first reader holds S, and this implementation uses memory for that fill. The same supplier policy explains the one-transfer difference in T4 and T6. T6's extra busy cycles occur before the stores scheduled at cycle 100, so both runs end at 107 cycles.
 
-| Benchmark | Operation | Total Cycles | Bus Transactions | Mem Writes | Final Counter Correctness |
-|:---|:---|---:|---:|---:|:---|
-| **T3 (`shared_counter`)** | `INC` (Atomic) | 409 | 100 `BusRdX` | 0 | **Exact (200)** |
-| **T8 (`counter_nonatomic`)** | `INC_NA` (`LOAD` + `STORE`) | 505 | 50 `BusRd`, 49 `BusRdX`, 49 `BusUpgr` | 49 | **Lost Updates (< 200)** |
+![MESI and MSI total and busy cycles in T1, T2 and T4](../results/mesi_vs_msi.png)
 
-### Discussion
-Cache coherence guarantees that every `LOAD` sees the latest committed `STORE`, **not** that a multi-instruction read-modify-write sequence is atomic. In T8, both cores frequently executed their `LOAD` phase concurrently before either issued its `STORE`, reading identical stale counter values and overwriting each other's increments. This empirically demonstrates why hardware atomic primitives (`INC` or CAS/LL-SC) are indispensable for shared-memory synchronization.
+*Figure 8. Two-core protocol comparison on the selected read and synchronization workloads.*
 
----
+## 9.3 False sharing and atomicity
 
-## 9.4 Stretch Analysis: 2-Core vs. 4-Core Scalability
+T7's words at 0x500 and 0x504 occupy one 16-byte line. Moving the second word to 0x510 places it in the next line. In MESI, padding reduced cycles from 409 to 123, BusRdX from 100 to two, invalidations from 99 to zero, and cache transfers from 99 to zero. Per-core hit rate rose from 50% to 99%.
 
-To evaluate interconnect scaling limits on a shared snooping bus, T3 (`shared_counter`) and T7 (`false_sharing`) were scaled from 2 cores to 4 cores (each core issuing 100 operations):
+T3's two-core atomic counter reached 200. T8 executed the same number of logical increments using separate LOAD and STORE operations, and its two-core MESI counter ended at 102. Both cores can legitimately read the same current value before either stores; the two stores can then write the same incremented value. The lost updates are consistent with the cache checks. T8 took 505 MESI cycles and 521 MSI cycles.
 
-| Benchmark | 2-Core Cycles | 4-Core Cycles | 2-Core Bus Util | 4-Core Bus Util | 4-Core BusRdX | 4-Core Invalidations |
-|:---|---:|---:|---:|---:|---:|---:|
-| **T3: Shared Counter** | 409 | 809 | 99.8% | 99.9% | 200 | 199 |
-| **T7: False Sharing** | 409 | 809 | 99.8% | 99.9% | 200 | 199 |
+## 9.4 Workload growth from two to four cores
 
-### Discussion
-Doubling the core count from 2 to 4 under heavy write-contention workloads caused total execution cycles to nearly double (**409 to 809 cycles**) with bus utilization pinned at **99.9%**. Because a single broadcast bus can service only one transaction at a time, adding more contending cores linearly increases arbitration queuing delay without increasing throughput—illustrating the fundamental scalability bottleneck that motivates directory-based coherence protocols in many-core processors.
+**Table 9.3. Contended T3 and unpadded T7 at 100 operations per core. Both protocols produced the listed timing and traffic.**
 
-![2-Core vs 4-Core Scaling](../results/scaling_2c_vs_4c.png)
+| Workload | Cores | Total operations | Cycles / busy cycles | BusRdX / invalidations | Final counter |
+|---|---:|---:|---|---|---|
+| T3 Atomic counter | 2 | 200 | 409 / 408 | 100 / 99 | 200 |
+| T3 Atomic counter | 4 | 400 | 809 / 808 | 200 / 199 | 400 |
+| T7 False sharing | 2 | 200 | 409 / 408 | 100 / 99 | — |
+| T7 False sharing | 4 | 400 | 809 / 808 | 200 / 199 | — |
+
+Both workloads keep the shared bus occupied over 99% of the time. The four-core cases double both the number of cores and the total work, so they show how runtime changes with constant work per core. A fixed-workload speedup experiment would hold the total operations fixed and redistribute them across cores.
+
+![Two-core and four-core cycles for the atomic counter and false sharing](../results/scaling_2c_vs_4c.png)
+
+*Figure 9. Contended workloads at constant operations per core. Total work grows from 200 to 400 operations.*
