@@ -87,7 +87,7 @@ def generate_plots(rows):
     def hit_rate(h_str, m_str):
         h = float(h_str) if h_str else 0.0
         m = float(m_str) if m_str else 0.0
-        return (100.0 * h / (h + m)) if (h + m) > 0 else 0.0
+        return (100.0 * h / (h + m)) if (h + m) > 0 else float('nan')
 
     c0_rates = [hit_rate(r.get("c0_hits"), r.get("c0_misses")) for r in rows]
     c1_rates = [hit_rate(r.get("c1_hits"), r.get("c1_misses")) for r in rows]
@@ -97,6 +97,10 @@ def generate_plots(rows):
     width = 0.35
     ax.bar([p - width/2 for p in x], c0_rates, width, label="Core 0 Hit Rate (%)", color="#3366cc")
     ax.bar([p + width/2 for p in x], c1_rates, width, label="Core 1 Hit Rate (%)", color="#dc3912")
+    for rates, offset in [(c0_rates, -width/2), (c1_rates, width/2)]:
+        for index, rate in enumerate(rates):
+            if rate != rate:  # NaN denotes a core with zero accesses.
+                ax.text(index + offset, 2, "N/A", ha="center", fontsize=8)
 
     ax.set_xticks(x)
     ax.set_xticklabels(tests, rotation=30, ha="right")
@@ -160,13 +164,13 @@ def generate_scaling_plot(rows_2c, rows_4c):
     fig, ax = plt.subplots(figsize=(8, 5))
     x = range(len(labels))
     width = 0.35
-    ax.bar([p - width/2 for p in x], cycles_2c, width, label="2 Cores", color="#1f77b4")
-    ax.bar([p + width/2 for p in x], cycles_4c, width, label="4 Cores", color="#d62728")
+    ax.bar([p - width/2 for p in x], cycles_2c, width, label="2 cores, 200 operations", color="#1f77b4")
+    ax.bar([p + width/2 for p in x], cycles_4c, width, label="4 cores, 400 operations", color="#d62728")
 
     ax.set_xticks(x)
     ax.set_xticklabels(labels, fontsize=11, fontweight="bold")
     ax.set_ylabel("Total Execution Cycles", fontsize=11, fontweight="bold")
-    ax.set_title("2-Core vs. 4-Core Scaling on Contention Benchmarks", fontsize=13, fontweight="bold")
+    ax.set_title("Contended Workloads at 100 Operations per Core", fontsize=13, fontweight="bold")
     ax.legend(frameon=True)
     ax.grid(axis='y', linestyle='--', alpha=0.6)
     plt.tight_layout()
@@ -174,6 +178,46 @@ def generate_scaling_plot(rows_2c, rows_4c):
     plt.savefig(out4, dpi=300)
     plt.close()
     print(f"Generated: {out4}")
+
+
+def generate_protocol_plot(mesi_rows, msi_rows):
+    """Compare the two-core workloads selected for the protocol experiment."""
+    if not mesi_rows or not msi_rows:
+        return
+    mesi = {row["test"]: row for row in mesi_rows}
+    msi = {row["test"]: row for row in msi_rows}
+    selected = [("T1 Private data", "private_data"),
+                ("T2 Read sharing", "read_sharing"),
+                ("T4 Producer-consumer", "producer_consumer")]
+    labels, keys = zip(*selected)
+    if any(key not in mesi or key not in msi for key in keys):
+        return
+
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4), layout="constrained")
+    x = range(len(keys))
+    width = 0.32
+    for ax, metric, title in [
+        (axes[0], "total_cycles", "Execution time"),
+        (axes[1], "bus_busy_cycles", "Bus occupancy"),
+    ]:
+        for rows, offset, label, color in [
+            (mesi, -width/2, "MESI", "#1f77b4"),
+            (msi, width/2, "MSI", "#d97706"),
+        ]:
+            bars = ax.bar([p + offset for p in x], [int(rows[key][metric]) for key in keys],
+                          width, label=label, color=color)
+            ax.bar_label(bars, padding=3)
+        ax.set_xticks(x, labels, rotation=18, ha="right")
+        ax.set_title(title)
+        ax.set_ylabel("Cycles")
+        ax.margins(y=0.22)
+        ax.grid(axis="y", linestyle="--", alpha=0.35)
+        ax.set_axisbelow(True)
+    axes[0].legend()
+    path = RESULTS_DIR / "mesi_vs_msi.png"
+    fig.savefig(path, dpi=300)
+    plt.close(fig)
+    print(f"Generated: {path}")
 
 
 def main():
@@ -186,6 +230,9 @@ def main():
         if csv_4c.exists():
             rows_4c = read_stats(csv_4c)
             generate_scaling_plot(rows, rows_4c)
+        msi_file = RESULTS_DIR / "stats_msi.csv"
+        if csv_file.resolve() == CSV_PATH.resolve() and msi_file.exists():
+            generate_protocol_plot(rows, read_stats(msi_file))
     else:
         print("No stats data found to plot.")
 

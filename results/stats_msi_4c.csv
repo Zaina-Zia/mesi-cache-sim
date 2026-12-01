@@ -1,0 +1,3 @@
+test,protocol,cores,total_cycles,bus_busy_cycles,BusRd,BusRdX,BusUpgr,Writeback,invalidations,c2c,mem_reads,mem_writes,c0_hits,c0_misses,c1_hits,c1_misses,c2_hits,c2_misses,c3_hits,c3_misses
+shared_counter_4c,msi,4,809,808,0,200,0,0,199,199,1,0,50,50,50,50,50,50,50,50
+false_sharing_4c,msi,4,809,808,0,200,0,0,199,199,1,0,50,50,50,50,50,50,50,50
