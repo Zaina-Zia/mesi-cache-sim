@@ -2,7 +2,7 @@
 #include "checker.h"
 
 #include <cstdio>
-#include <cstdlib>
+#include <stdexcept>
 #include <fstream>
 #include <set>
 #include <sstream>
@@ -16,7 +16,7 @@ void Checker::fail(const char* what, Cycle now, int core, Addr addr) {
     for (size_t i = 0; i < caches_.size(); ++i)
         std::fprintf(stderr, " c%zu=%c", i, toChar(caches_[i]->stateOf(addr)));
     std::fprintf(stderr, "\n");
-    std::exit(1);
+    throw std::runtime_error("coherence check failed");
 }
 
 // ---- Invariant 2 (latest write) -------------------------------------------------

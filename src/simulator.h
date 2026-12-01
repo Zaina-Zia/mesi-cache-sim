@@ -21,6 +21,8 @@ struct Options {
     Protocol    protocol   = Protocol::MESI;
     Cycle       max_cycles = cfg::DEFAULT_MAX_CYCLES;
     bool        inject_bug = false;  // --inject-bug: break invalidation on BusRdX
+    std::string vcd_path;
+    Addr        vcd_addr = 0;
 };
 
 class Simulator {

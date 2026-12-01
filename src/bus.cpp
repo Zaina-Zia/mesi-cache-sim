@@ -36,7 +36,8 @@ void Bus::attachCache(int core_id, Cache* c) { caches_[static_cast<size_t>(core_
 // (t .. t+N-1), is delivered in cycle t+N-1, and the next grant is possible at t+N.
 void Bus::tick(Cycle now) {
     if (remaining_ == 0) grantNext();
-    if (remaining_ > 0) {
+    occupied_ = remaining_ > 0;
+    if (occupied_) {
         ++stats_.bus_busy_cycles;
         if (--remaining_ == 0) complete(now);
     }
@@ -93,7 +94,7 @@ void Bus::launch(const BusReq& req) {
         case BusType::Writeback:  // memory write, no snoop, nobody else reacts
             ++stats_.Writeback;
             mem_.write(req.addr, req.data);
-            remaining_ = cfg::WRITEBACK_CYCLES;
+            remaining_ = cfg::ARB_CYCLES + mem_.latency();
             break;
 
         case BusType::BusUpgr:  // invalidate sharers, no data
@@ -105,7 +106,7 @@ void Bus::launch(const BusReq& req) {
         case BusType::BusRd:
         case BusType::BusRdX:
             if (req.type == BusType::BusRd) ++stats_.BusRd; else ++stats_.BusRdX;
-            snoopAll(req);
+            if (!inject_bug_ || req.type != BusType::BusRdX) snoopAll(req);
             if (merged_.supply_data) {  // cache-to-cache
                 fill_ = merged_.data;
                 ++stats_.c2c;
@@ -114,7 +115,7 @@ void Bus::launch(const BusReq& req) {
                 remaining_ = cfg::BUSRD_C2C_CYCLES;
             } else {
                 fill_      = mem_.read(req.addr);
-                remaining_ = cfg::BUSRD_MEM_CYCLES;
+                remaining_ = cfg::ARB_CYCLES + cfg::SNOOP_CYCLES + mem_.latency();
             }
             break;
     }
