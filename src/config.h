@@ -42,7 +42,7 @@ static_assert(BUSUPGR_CYCLES == 2,    "BusUpgr must be 2");
 static_assert(WRITEBACK_CYCLES == 11, "Writeback must be 11");
 
 // ---- Limits ----
-constexpr Cycle WAIT_TIMEOUT_CYCLES = 100000;  // WAIT poll timeout (4.6)
+constexpr Cycle WAIT_TIMEOUT_CYCLES = 100000;  // WAIT elapsed-cycle limit (4.6)
 constexpr Cycle DEADLOCK_CYCLES     = 10000;   // no progress guard (Z1B.2)
 constexpr Cycle DEFAULT_MAX_CYCLES  = 10000000;
 

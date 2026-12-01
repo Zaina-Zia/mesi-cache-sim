@@ -74,9 +74,9 @@ private:
     Word   expected_val_     = 0;
 
     // WAIT operation tracking (plan 4.6)
-    bool   in_wait_         = false;
-    Cycle  wait_poll_count_ = 0;
-    Word   wait_target_val_ = 0;
+    bool   in_wait_          = false;
+    Cycle  wait_start_cycle_ = 0;
+    Word   wait_target_val_  = 0;
 
     // INC_NA non-atomic increment tracking (stretch T8)
     bool in_inc_na_       = false;

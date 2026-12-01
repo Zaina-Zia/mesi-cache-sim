@@ -6,12 +6,6 @@
 #include <sstream>
 #include <stdexcept>
 
-#ifndef CFG_WAIT_TIMEOUT
-static constexpr Cycle WAIT_TIMEOUT = 100000;
-#else
-static constexpr Cycle WAIT_TIMEOUT = cfg::WAIT_TIMEOUT_CYCLES;
-#endif
-
 Core::Core(int core_id, const std::string& trace_path, Cache& cache)
     : core_id_(core_id),
       cache_(cache),
@@ -29,17 +23,7 @@ void Core::handleResponse(const CpuResp& resp) {
             // WAIT condition met
             in_wait_         = false;
             stalled_         = false;
-            wait_poll_count_ = 0;
         } else {
-            // Keep spinning / polling in next cycle
-            ++wait_poll_count_;
-            if (wait_poll_count_ > WAIT_TIMEOUT) {
-                std::ostringstream oss;
-                oss << "Core " << core_id_ << ": WAIT timeout on addr 0x"
-                    << std::hex << current_req_.addr << std::dec
-                    << " after " << wait_poll_count_ << " polls (exceeded 100,000 cycles)";
-                throw std::runtime_error(oss.str());
-            }
             // Still waiting, stay stalled so next tick() re-polls
             stalled_ = true;
         }
@@ -93,6 +77,17 @@ void Core::tick() {
         return;
     }
 
+    // Check elapsed time before polling or accepting any response.
+    const Cycle wait_elapsed = cycle_ - wait_start_cycle_;
+    if (in_wait_ && wait_elapsed > cfg::WAIT_TIMEOUT_CYCLES) {
+        std::ostringstream oss;
+        oss << "Core " << core_id_ << ": WAIT timeout on addr 0x"
+            << std::hex << current_req_.addr << std::dec
+            << " after " << wait_elapsed << " elapsed cycles"
+            << " (limit " << cfg::WAIT_TIMEOUT_CYCLES << ")";
+        throw std::runtime_error(oss.str());
+    }
+
     // 1. If currently stalled waiting for a pending cache request
     if (stalled_) {
         CpuResp resp = cache_.onCpuRequest(current_req_);
@@ -117,7 +112,7 @@ void Core::tick() {
             if (rec.op == CpuOp::WAIT) {
                 in_wait_          = true;
                 wait_target_val_  = rec.value;
-                wait_poll_count_  = 0;
+                wait_start_cycle_ = cycle_;
                 current_req_.op   = CpuOp::LOAD;  // Polls are issued as LOADs
             } else if (rec.op == CpuOp::INC_NA) {
                 in_inc_na_        = true;

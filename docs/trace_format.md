@@ -43,6 +43,8 @@ Each trace file specifies a sequence of memory operations executed in-order by a
 | `<addr>` | Hexadecimal (`Addr` / `uint32_t`) | 16-bit word address, 4-byte aligned (bits `[1:0]` must be 0), e.g., `0x100`, `0x1000`. Memory space is `0x0000` to `0xFFFF` (64 KB). |
 | `<value>` | Decimal integer or `-` | Data value to write, expected value to verify, or `-` when no value is applicable. |
 
+For instruction scheduling, a cache hit completes in its issue cycle and a bus-serviced operation completes when its final cache response becomes available. The core can accept that response and issue the next eligible trace operation in the following tick.
+
 ### 2.3 Address Decomposition
 
 Address breakdown according to cache architecture (Plan 4.1):
@@ -92,7 +94,7 @@ Address breakdown according to cache architecture (Plan 4.1):
   - If the loaded value does not match, the core issues another `LOAD` in the next cycle.
   - Each poll is a real `LOAD` that increments access/hit/miss counters in `Stats`.
   - While waiting and holding the line in state `S`, polls hit locally with 0 bus traffic. When the producer core stores to the flag, the snooped invalidation transitions the line to `I`. The consumer's subsequent poll misses, fetching the updated value via the bus.
-  - **Timeout:** If polling exceeds 100,000 cycles (`cfg::WAIT_TIMEOUT_CYCLES`), simulation terminates with a timeout error (detects lost invalidations or dropped writes).
+  - **Timeout:** Elapsed cycles are measured from the first cycle in which this WAIT issues a load. Arbitration and bus stalls count toward the 100,000-cycle limit (`cfg::WAIT_TIMEOUT_CYCLES`). A response received at exactly 100,000 elapsed cycles can satisfy WAIT. At 100,001 elapsed cycles the core reports a timeout before accepting any response, even one with the requested value. Each WAIT starts its own deadline.
 
 ### 3.5 `INC_NA <addr> -`
 - **Description:** Non-atomic increment (stretch goal demo T8).
