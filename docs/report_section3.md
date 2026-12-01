@@ -26,6 +26,8 @@ flowchart LR
     L1 -. selected-line state and request .-> V
 ```
 
-Each simulated cycle steps all cores, all caches, the bus and then memory. Components update counters at the associated events. The bus invokes the coherence checker at transaction completion, a cache wrapper observes completed CPU requests, and the optional waveform writer samples after the memory tick. The loop stops when all cores finish, when the progress guard or cycle limit trips, or when a functional check fails. It evaluates any supplied final expectations on completion.
+*Figure 1. Data paths and observation points in the two-core configuration.*
+
+Each simulated cycle steps all cores, all caches, the bus and then memory. Components update counters at the associated events. The bus invokes the coherence checker at transaction completion, a cache wrapper observes completed CPU requests, and the optional waveform writer samples after the memory tick. On a bus-serviced operation, the final cache fill or upgrade makes the response available at the cache completion boundary. The core accepts it and can issue the next eligible trace operation on the following tick. A local hit completes in its issue cycle. The loop stops when all cores finish, when the progress guard or cycle limit trips, or when a functional check fails. It evaluates any supplied final expectations on completion.
 
 The cache controller owns all state transitions. The bus arbitrates, broadcasts and supplies line data. MESI is the default. Under MSI, every read fill installs Shared, so the first store to a privately read line requires BusUpgr.

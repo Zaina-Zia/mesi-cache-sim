@@ -1,0 +1,10 @@
+test,protocol,cores,total_cycles,bus_busy_cycles,BusRd,BusRdX,BusUpgr,Writeback,invalidations,c2c,mem_reads,mem_writes,c0_hits,c0_misses,c1_hits,c1_misses
+private_data,msi,2,135,112,8,0,8,0,0,0,8,0,40,8,40,8
+read_sharing,msi,2,63,24,2,0,0,0,0,0,2,0,0,1,0,1
+shared_counter,msi,2,409,408,0,100,0,0,99,99,1,0,50,50,50,50
+producer_consumer,msi,2,45,44,3,2,0,0,1,2,3,2,0,2,0,3
+eviction_writeback,msi,2,59,58,1,2,0,2,0,0,3,2,0,3,0,0
+upgrade_race,msi,2,107,30,2,1,1,0,2,1,2,0,0,2,0,2
+false_sharing,msi,2,409,408,0,100,0,0,99,99,1,0,50,50,50,50
+false_sharing_padded,msi,2,123,24,0,2,0,0,0,0,2,0,99,1,99,1
+counter_nonatomic,msi,2,521,520,51,50,50,0,100,99,2,49,124,76,125,75
