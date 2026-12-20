@@ -107,3 +107,7 @@ See the [editable final report](docs/final_report.md), [transition tables](docs/
 ## Limitations
 
 The simulator replays fixed traces rather than executing full programs. It models blocking direct-mapped caches, a single atomic shared bus, fixed transaction latencies and up to four cores. The experiments use deterministic traces. The 2-to-4-core comparison doubles the amount of work at a constant 100 operations per core. Runtime invariant checks apply at defined events and the tested traces cover selected scenarios.
+
+## Optional GUI
+
+The MESI Cache Coherence Laboratory runs the existing simulator in Streamlit. It provides cycle playback, an architectural diagram, waveforms, performance comparisons, and a verification dashboard. See the [GUI setup guide](gui/README.md) for Windows CMD installation and launch commands.
