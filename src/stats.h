@@ -1,18 +1,12 @@
-// stats.h - simulation statistics and CSV reporting (owner: Hiba). Frozen after D0.
+// stats.h - simulation statistics and CSV reporting.
 #pragma once
 #include <cstdint>
 #include <iostream>
 #include <string>
 
-#if __has_include("config.h")
 #include "config.h"
-#else
-using Addr  = uint32_t;
-using Word  = uint32_t;
-using Cycle = uint64_t;
-#endif
 
-// Shared statistics object incremented by cores, caches, bus, and memory (plan Section 9).
+// Shared statistics object incremented by cores, caches, bus, and memory.
 struct Stats {
     // Cycle counters
     uint64_t total_cycles    = 0;  // Cycle at which the last core finished
@@ -32,12 +26,12 @@ struct Stats {
     uint64_t mem_reads  = 0;  // Memory reads
     uint64_t mem_writes = 0;  // Memory writes (including overlapped M flush on BusRd)
 
-    // Per-core hit / miss counters (plan 4.9: hit = completed with no bus transaction)
+    // Per-core hit / miss counters (hit = completed with no bus transaction)
     uint64_t c0_hits   = 0;
     uint64_t c0_misses = 0;
     uint64_t c1_hits   = 0;
     uint64_t c1_misses = 0;
-    uint64_t c2_hits   = 0;  // for 4-core stretch goal
+    uint64_t c2_hits   = 0;  // four-core runs
     uint64_t c2_misses = 0;
     uint64_t c3_hits   = 0;
     uint64_t c3_misses = 0;

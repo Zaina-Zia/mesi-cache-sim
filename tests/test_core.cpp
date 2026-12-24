@@ -1,4 +1,4 @@
-// test_core.cpp - unit tests for Core, TraceReader, CacheStub, and Stats (owner: Hiba).
+// test_core.cpp - unit tests for Core, TraceReader, CacheStub, and Stats.
 #include <cassert>
 #include <fstream>
 #include <iostream>
@@ -13,7 +13,7 @@
 #include "stats.h"
 #include "trace_reader.h"
 
-// Always-hit Cache Stub (H1A.3)
+// Always-hit Cache Stub
 class CacheStub : public Cache {
 public:
     explicit CacheStub(int latency = 0) : stall_latency_(latency) {}

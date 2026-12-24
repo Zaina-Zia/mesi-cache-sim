@@ -1,5 +1,5 @@
-// test_bus.cpp - arbiter, memory and bus timing tests (owner: Zaina). Z1A.2, Z1A.3, Z1A.5
-// Uses the real Cache (Aiman) so the bus is tested against the actual interface.
+// test_bus.cpp - arbiter, memory and bus timing tests.
+// Uses the real Cache so the bus is tested against the actual interface.
 #include <array>
 #include <cstdio>
 #include <vector>
@@ -20,7 +20,7 @@ static int g_fail = 0;
         }                                                                 \
     } while (0)
 
-// ---------------------------------------------------------------- Arbiter (Z1A.2)
+// ---------------------------------------------------------------- Arbiter
 static void testArbiter() {
     Arbiter a(4);
     // Everyone pending: grants must rotate 0,1,2,3,0,1 (fairness).
@@ -37,7 +37,7 @@ static void testArbiter() {
     std::vector<bool> none(4, false);
     CHECK(a.grant(none) == -1);
 
-    // Plan T6: pointer starts at core 0, so with both pending core 0 wins first.
+    // T6: pointer starts at core 0, so with both pending core 0 wins first.
     Arbiter b(2);
     std::vector<bool> both = {true, true};
     CHECK(b.grant(both) == 0);
@@ -50,7 +50,7 @@ static void testArbiter() {
     CHECK(c.grant(both) == 0);
 }
 
-// ---------------------------------------------------------------- Memory (Z1A.3)
+// ---------------------------------------------------------------- Memory
 static void testMemory() {
     Stats s;
     Memory m(s);
@@ -71,7 +71,7 @@ static void testMemory() {
     CHECK(s.mem_writes == 1);  // peekWord counts nothing
 }
 
-// ---------------------------------------------------------------- Bus timing (Z1A.5)
+// ---------------------------------------------------------------- Bus timing
 struct Rig {
     Stats   stats;
     Memory  mem;
@@ -143,7 +143,7 @@ static void testTiming() {
         CHECK(t.c1.stateOf(0x100) == MesiState::S);
     }
 
-    // --- eviction (plan T5): Writeback = 11, no snoop
+    // --- eviction (T5): Writeback = 11, no snoop
     {
         Rig t;
         t.access(t.c0, CpuOp::STORE, 0x100, 7);  // BusRdX from memory: 12

@@ -1,4 +1,4 @@
-// main.cpp - command line (owner: Zaina). Z1B.3
+// main.cpp - command line.
 //   mesi_sim --trace-dir traces/read_sharing [options]
 #include <charconv>
 #include <cstdio>

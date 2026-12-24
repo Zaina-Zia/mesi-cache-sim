@@ -1,4 +1,4 @@
-// checker.h - coherence invariants + expect.txt check (owner: Zaina).
+// checker.h - coherence invariants + expect.txt check.
 //  Inv1 single writer, Inv2 loads return latest write, Inv3 E/S copies equal memory.
 // A failure prints cycle/core/addr/states and exits non-zero.
 #pragma once

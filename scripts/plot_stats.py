@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
-plot_stats.py - Reads results/stats.csv and generates comparison plots (owner: Hiba).
-Reference: MESI Master Plan v2, Section 7.4 (Task H2A.3) & Section 9.
+plot_stats.py - Reads results/stats.csv and generates comparison plots.
 """
 
 import csv
@@ -137,7 +136,7 @@ def generate_plots(rows):
 
 
 def generate_scaling_plot(rows_2c, rows_4c):
-    """Generates 2-core vs 4-core total cycles comparison graph (Task H2B.4)."""
+    """Generates 2-core vs 4-core total cycles comparison graph."""
     if not rows_2c or not rows_4c:
         return
 

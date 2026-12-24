@@ -1,4 +1,4 @@
-// memory.cpp - 64 KB backing store (owner: Zaina). Z1A.3
+// memory.cpp - 64 KB backing store.
 #include "memory.h"
 
 #include <cstdio>

@@ -1,11 +1,11 @@
-// cache.cpp - private L1 cache and MESI controller (owner: Aiman).
-// Transition tables: plan Section 5 and docs/mesi_table.md.
+// cache.cpp - private L1 cache and MESI controller.
+// Transition tables: docs/mesi_table.md.
 #include "cache.h"
 
 #include <sstream>
 #include <stdexcept>
 
-// Assertions stay on in every build (plan A3.3). Throwing makes them testable.
+// Assertions stay on in every build. Throwing makes them testable.
 #define MESI_ASSERT(cond, msg)                                              \
     do {                                                                    \
         if (!(cond)) {                                                      \
@@ -29,7 +29,7 @@ Cache::Cache(int core_id, Stats* stats) : core_id_(core_id), stats_(stats) {}
 void Cache::tick() {}
 
 // ============================================================================
-// Core side (plan Section 5, processor table)
+// Core side
 // ============================================================================
 
 CpuResp Cache::onCpuRequest(const CpuReq& req) {
@@ -67,7 +67,7 @@ CpuResp Cache::onCpuRequest(const CpuReq& req) {
         return CpuResp{false, 0};
     }
 
-    // Miss. Deal with the line currently at this index (plan 4.8).
+    // Miss. Deal with the line currently at this index.
     if (l.valid && l.state == MesiState::M) {
         // Dirty victim: Writeback first. It stays in M until the Writeback
         // completes so snoops still find it.
@@ -95,7 +95,7 @@ void Cache::onBusComplete(const BusReq& req, bool shared, const LineData& data) 
         }
         case BusType::BusRd: {
             MESI_ASSERT(phase_ == Phase::WaitFill && !isWrite(cur_.op), "unexpected BusRd completion");
-            // E only in MESI with no other copy. MSI has no E (plan 4.10), so a later
+            // E only in MESI with no other copy. MSI has no E, so a later
             // write to this line takes the S path and raises BusUpgr.
             install(l, cur_.addr, data, (!shared && protocol_ == Protocol::MESI) ? MesiState::E : MesiState::S);
             finish(l.data[wordOffset(cur_.addr)]);
@@ -104,7 +104,7 @@ void Cache::onBusComplete(const BusReq& req, bool shared, const LineData& data) 
         case BusType::BusRdX: {
             MESI_ASSERT(phase_ == Phase::WaitFill && isWrite(cur_.op), "unexpected BusRdX completion");
             install(l, cur_.addr, data, MesiState::M);
-            finish(applyWrite(l));  // INC adds 1 to the data held now (plan 4.5)
+            finish(applyWrite(l));  // INC adds 1 to the data held now
             return;
         }
         case BusType::BusUpgr: {
@@ -119,7 +119,7 @@ void Cache::onBusComplete(const BusReq& req, bool shared, const LineData& data) 
 }
 
 // ============================================================================
-// Grant-time rule (plan 4.7)
+// Grant-time rule
 // ============================================================================
 
 bool Cache::onGrant(BusReq& req) {
@@ -152,7 +152,7 @@ bool Cache::onGrant(BusReq& req) {
 }
 
 // ============================================================================
-// Snoop side (plan Section 5, snoop table)
+// Snoop side
 // ============================================================================
 
 SnoopResp Cache::snoop(const BusReq& req) {

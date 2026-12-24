@@ -1,11 +1,5 @@
 # Trace and Expectation Format Specification
 
-**Document Owner:** Hiba Rafique (501846)  
-**Status:** Frozen after Day 0 (Sat 21 Nov 2026)  
-**Reference:** MESI Master Plan v2, Section 4.4, 4.5, 4.6, 8, 9  
-
----
-
 ## 1. Directory Structure
 
 Every test case resides under its own directory in `traces/<test>/`:
@@ -14,8 +8,8 @@ Every test case resides under its own directory in `traces/<test>/`:
 traces/<test>/
 ├── core0.trace      # Operations for Core 0
 ├── core1.trace      # Operations for Core 1
-├── core2.trace      # (Optional) Core 2 for 4-core stretch tests
-├── core3.trace      # (Optional) Core 3 for 4-core stretch tests
+├── core2.trace      # (Optional) Core 2 for 4-core tests
+├── core3.trace      # (Optional) Core 3 for 4-core tests
 └── expect.txt       # End-of-run architectural assertions
 ```
 
@@ -47,7 +41,7 @@ For instruction scheduling, a cache hit completes in its issue cycle and a bus-s
 
 ### 2.3 Address Decomposition
 
-Address breakdown according to cache architecture (Plan 4.1):
+Address breakdown according to cache architecture:
 - **Offset (`bits 3:0`)**: Byte offset within the 16-byte cache line (word index is bits `[3:2]`).
 - **Index (`bits 7:4`)**: Cache line index in the 16-line direct-mapped cache. Addresses sharing the same index collide (e.g., `0x100`, `0x200`, `0x300`).
 - **Tag (`bits 15:8`)**: 8-bit cache tag.
@@ -77,7 +71,7 @@ Address breakdown according to cache architecture (Plan 4.1):
   - If miss: issues `BusRdX` (4 cycles if c2c supplier, 12 cycles from memory). All other caches invalidate their copy (`invalidations++`). Line installed in state `M`.
 
 ### 3.3 `INC <addr> -`
-- **Description:** Atomic increment of the word at `<addr>` by 1 (Plan 4.5).
+- **Description:** Atomic increment of the word at `<addr>` by 1.
 - **Value Field:** Must be `-`.
 - **Purpose:** Solves the read-modify-write coherence gap in multi-threaded counter benchmarks (Test T3).
 - **Cache / Bus Behavior:**
@@ -86,7 +80,7 @@ Address breakdown according to cache architecture (Plan 4.1):
   - Counted as one access.
 
 ### 3.4 `WAIT <addr> <value>`
-- **Description:** Spin-wait polling operation for producer-consumer synchronization (Plan 4.6).
+- **Description:** Spin-wait polling operation for producer-consumer synchronization.
 - **Value Field:** Decimal value `<value>` to wait for.
 - **Cache / Bus Behavior:**
   - Performs a `LOAD` of `<addr>`.
@@ -97,7 +91,7 @@ Address breakdown according to cache architecture (Plan 4.1):
   - **Timeout:** Elapsed cycles are measured from the first cycle in which this WAIT issues a load. Arbitration and bus stalls count toward the 100,000-cycle limit (`cfg::WAIT_TIMEOUT_CYCLES`). A response received at exactly 100,000 elapsed cycles can satisfy WAIT. At 100,001 elapsed cycles the core reports a timeout before accepting any response, even one with the requested value. Each WAIT starts its own deadline.
 
 ### 3.5 `INC_NA <addr> -`
-- **Description:** Non-atomic increment (stretch goal demo T8).
+- **Description:** Non-atomic increment (T8).
 - **Value Field:** Must be `-`.
 - **Behavior:** The core issues a separate `LOAD`, computes `loaded_value + 1`, and issues a `STORE` in a distinct operation. Used to demonstrate lost updates and illustrate the necessity of atomic primitives like `INC`.
 

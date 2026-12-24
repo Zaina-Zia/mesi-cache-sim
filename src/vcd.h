@@ -1,4 +1,4 @@
-// Waveform observation (owner: Zaina). Z2B.2
+// Waveform observation.
 #pragma once
 
 #include <fstream>

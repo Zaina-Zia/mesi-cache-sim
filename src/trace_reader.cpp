@@ -1,4 +1,4 @@
-// trace_reader.cpp - implementation of TraceReader (owner: Hiba).
+// trace_reader.cpp - implementation of TraceReader.
 #include "trace_reader.h"
 
 #include <algorithm>

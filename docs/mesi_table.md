@@ -1,10 +1,8 @@
 # MESI Transition Tables
 
-**Owner:** Aiman (cache and MESI controller)
-**Source:** Master Plan v2, Section 5. Agreed in J0.2.
 **Code:** `src/cache.cpp` · **Tests:** `tests/test_cache.cpp` (fake bus)
 
-> Reviewed against the merged controller and bus in December 2026. The last column gives representative coverage. Full workload measurements are in [Section 9](report_section9.md).
+> The last column gives representative coverage. Full workload measurements are in [Section 9](final_report.md).
 
 "Shared" means another cache holds a valid copy at the grant. The cache owns every state change; the bus only moves transactions.
 
@@ -39,7 +37,7 @@
 | I | any | I | No | Nothing to do | covered by every miss test | Normal miss paths |
 | any | Writeback | unchanged | - | Writebacks are not snooped | `test_writeback_not_snooped` | T5 exercises the real bus path without broadcast |
 
-## Grant-time rule (plan 4.7), `Cache::onGrant()`
+## Grant-time rule, `Cache::onGrant()`
 
 | Pending request | Line state at grant | Result |
 |---|---|---|
@@ -49,12 +47,12 @@
 | Writeback | victim S or I (a snoop flushed or took it) | Cancel (return false), drop the victim, raise the fill |
 | BusRd / BusRdX | any | Keep |
 
-## MSI mode (A2B.1, plan §4.10)
+## MSI mode
 
 The CLI accepts `--protocol msi` and `Simulator` sets the selected protocol on every cache before replay. MSI read fills install S, including private reads. The first write after a private MSI read uses BusUpgr, while a private MESI read installs E and allows a silent upgrade. In this implementation E and M are eligible data suppliers. An S responder signals sharing without supplying data, so the MSI second read in T2 fetches from memory. Other MSI designs may forward from Shared under a different supplier policy.
 
-The `test_msi_private_read_installs_S`, `test_msi_vs_mesi_T1_traffic` and `test_msi_never_uses_E_two_cores` cases exercise the differences. The merged CLI passed all 11 workloads in both modes. Measured results, including T8 at 505 MESI and 521 MSI cycles, are in [Section 9](report_section9.md).
+The `test_msi_private_read_installs_S`, `test_msi_vs_mesi_T1_traffic` and `test_msi_never_uses_E_two_cores` cases exercise the differences. The merged CLI passed all 11 workloads in both modes. Measured results, including T8 at 505 MESI and 521 MSI cycles, are in [Section 9](final_report.md).
 
-## Four caches (A2B.2)
+## Four caches
 
-The fake bus covers BusRdX and BusUpgr invalidating three sharers and a four-cache atomic increment test. The real bus also checks four simultaneous requesters and one BusRdX invalidating three sharers. The supplied four-core counter and false-sharing traces pass in both modes. Each takes 809 cycles, with 808 busy cycles and 199 invalidations. The counter checks a final value of 400. See [cache tests](../tests/test_cache.cpp), [real-bus tests](../tests/test_bus.cpp) and [four-core results](report_section9.md).
+The fake bus covers BusRdX and BusUpgr invalidating three sharers and a four-cache atomic increment test. The real bus also checks four simultaneous requesters and one BusRdX invalidating three sharers. The supplied four-core counter and false-sharing traces pass in both modes. Each takes 809 cycles, with 808 busy cycles and 199 invalidations. The counter checks a final value of 400. See [cache tests](../tests/test_cache.cpp), [real-bus tests](../tests/test_bus.cpp) and [four-core results](final_report.md).

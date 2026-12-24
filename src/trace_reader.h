@@ -1,11 +1,11 @@
-// trace_reader.h - parses trace files into structured operations (owner: Hiba).
+// trace_reader.h - parses trace files into structured operations.
 #pragma once
 #include <string>
 #include <vector>
 
 #include "core.h"
 
-// Parsed line from a trace file (plan Section 4.4)
+// Parsed line from a trace file
 struct TraceRecord {
     Cycle cycle              = 0;
     CpuOp op                 = CpuOp::LOAD;

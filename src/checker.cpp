@@ -1,4 +1,4 @@
-// checker.cpp - invariants and expect.txt check (owner: Zaina). Z1A.6, Z2A.1-Z2A.3
+// checker.cpp - invariants and expect.txt check.
 #include "checker.h"
 
 #include <cstdio>
@@ -76,7 +76,7 @@ void Checker::checkAfterTransaction(const BusReq& req, Cycle now) {
     }
 }
 
-// ---- end-of-run expect.txt (plan 4.4) ----------------------------------------------
+// ---- end-of-run expect.txt ----------------------------------------------
 bool Checker::checkFinal(const std::string& expect_path) {
     std::ifstream in(expect_path);
     if (!in) return true;  // no expect.txt (e.g. T8): nothing to check

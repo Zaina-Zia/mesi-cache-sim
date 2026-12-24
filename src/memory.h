@@ -1,11 +1,11 @@
-// memory.h - 64 KB backing store, line granularity (owner: Zaina).
+// memory.h - 64 KB backing store, line granularity.
 #pragma once
 #include <vector>
 
 #include "bus.h"
 #include "config.h"
 
-struct Stats;  // Hiba
+struct Stats;
 
 class Memory {
 public:

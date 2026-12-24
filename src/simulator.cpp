@@ -1,4 +1,4 @@
-// simulator.cpp - builds the system and runs the tick loop (owner: Zaina). Z1B.1, Z1B.2
+// simulator.cpp - builds the system and runs the tick loop.
 #include "simulator.h"
 
 #include <cstdio>
@@ -12,7 +12,7 @@
 namespace {
 
 // A Cache that reports every completed access to the checker (invariant 2). It wraps
-// onCpuRequest(), which is virtual, so Aiman's cache code needs no change.
+// onCpuRequest() through the virtual cache interface.
 class CheckedCache : public Cache {
 public:
     CheckedCache(int id, Stats* stats, Checker* checker, const Cycle* now)
@@ -85,7 +85,7 @@ int Simulator::run() {
     bool     all_done        = false;
 
     for (cycle_ = 0; cycle_ < opt_.max_cycles; ++cycle_) {
-        // Tick order (plan 4.2): core, cache, bus, memory, then stats/checker/vcd.
+        // Tick order: core, cache, bus, memory, then stats/checker/vcd.
         for (auto& c : cores_) c->tick();
         for (auto& c : caches_) c->tick();
         bus_->tick(cycle_);
@@ -96,7 +96,7 @@ int Simulator::run() {
         for (auto& c : cores_) all_done = all_done && c->finished();
         if (all_done) { ++cycle_; break; }
 
-        // Deadlock guard (Z1B.2)
+        // Deadlock guard
         const uint64_t p = accesses();
         if (p != last_progress) { last_progress = p; last_change = cycle_; }
         if (cycle_ - last_change >= cfg::DEADLOCK_CYCLES) {

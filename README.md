@@ -2,16 +2,6 @@
 
 A C++17, cycle-stepped simulator for a shared-memory multicore system. It replays per-core memory traces, models MSI or MESI coherence on a snooping bus, and checks ownership and data correctness. The supplied workloads demonstrate private data, read sharing, atomic updates, producer-consumer synchronization, and competing writes.
 
-## Team
-
-| Member | Contributions |
-|---|---|
-| Zaina Zia (501113) | Bus and round-robin arbitration, memory, coherence checker, simulator integration, CLI, build, real-bus verification, VCD and architecture report |
-| Aiman Ahmad (522128) | L1 cache controller, MESI transitions and grant handling, MSI mode, cache tests and protocol documentation |
-| Hiba Rafique (501846) | Trace replay, parser, statistics, workload generation, regression runner, plots and report compilation |
-
-CS-339 Computer Architecture, NUST SEECS.
-
 ## Architecture
 
 Each of the 1–4 blocking cores has a private, direct-mapped, write-back and write-allocate L1 with 16 lines of 16 bytes. The cores share 64 KiB of zero-initialized memory. The broadcast bus grants one transaction at a time in round-robin order. A local hit takes one cycle. Default bus latencies are 12 cycles for a memory fill, four for a cache-supplied fill, two for an upgrade, and 11 for a dirty writeback.
@@ -23,7 +13,8 @@ Each of the 1–4 blocking cores has a private, direct-mapped, write-back and wr
 | `traces/` | Per-core instructions and optional final-state checks |
 | `scripts/` | Workload generator, Bash runner and plot generator |
 | `results/` | Verified CSV baselines and report plots |
-| `docs/` | Report, protocol tables, trace specification and demo guide |
+| `docs/` | Report, protocol tables, trace specification and waveform guide |
+| `gui/` | Optional Streamlit dashboard and Python tests |
 
 ## Build and test on Windows
 
@@ -53,7 +44,7 @@ build\Debug\mesi_sim.exe --trace-dir traces\shared_counter_4c --cores 4 --out bu
 | `--trace-dir DIR` | Required directory containing `core0.trace` through the selected core count and any `expect.txt` |
 | `--cores N` | Number of cores, 1–4. Default 2. |
 | `--protocol mesi\|msi` | Coherence mode. Default MESI. |
-| `--out FILE.csv` | Append statistics to this file. The CLI default is `results/stats.csv`. Pass an ignored output path when verifying. Use a separate file for each core count. |
+| `--out FILE.csv` | Append statistics to this file. The CLI default is `results/stats.csv`. Use a path under build/ to preserve the baseline. Use a separate file for each core count. |
 | `--max-cycles N` | Positive simulation cap. Default 10,000,000 cycles. |
 | `--vcd FILE` | Emit a waveform at this path. Create its parent directory first. |
 | `--vcd-addr ADDR` | Decimal or hexadecimal address of the observed line. Defaults to zero and requires `--vcd` when specified. |
@@ -91,9 +82,9 @@ build\Debug\mesi_sim.exe --trace-dir traces\upgrade_race --out build\examples\wa
 build\Debug\mesi_sim.exe --trace-dir traces\upgrade_race --out build\examples\injected.csv --inject-bug
 ```
 
-Open the VCD in GTKWave using **File → Open New Tab**. In the `mesi` scope, add the clock, cycle, bus owner/type/address, and both cores' state and request-valid signals. Inspect cycles 97–106 for the upgrade race. See the [demo guide](docs/demo_and_viva.md) for encodings and T3/T4 windows.
+Open the VCD in GTKWave using **File → Open New Tab**. In the `mesi` scope, add the clock, cycle, bus owner/type/address, and both cores' state and request-valid signals. Inspect cycles 97–106 for the upgrade race. See the [waveform guide](docs/waveforms.md) for encodings and T3/T4 windows.
 
-Normal T6 prints `RESULT: PASS upgrade_race`. Injected T6 intentionally exits 1 with `Inv1: two caches hold the line in M` at `0x0100`. The [demo guide](docs/demo_and_viva.md) includes CMD and PowerShell scripts that check the diagnostic.
+Normal T6 prints `RESULT: PASS upgrade_race`. Injected T6 intentionally exits 1 with `Inv1: two caches hold the line in M` at `0x0100`. The [waveform guide](docs/waveforms.md) includes CMD and PowerShell scripts that check the diagnostic.
 
 ## Measured results
 
@@ -102,7 +93,7 @@ Normal T6 prints `RESULT: PASS upgrade_race`. Injected T6 intentionally exits 1 
 - Two-core MESI T7 took 409 cycles with 99 invalidations. Padding reduced it to 123 cycles with zero invalidations.
 - Atomic T3 reached 200 on two cores and 400 on four. The two-core MESI non-atomic T8 ended at 102.
 
-See the [editable final report](docs/final_report.md), [transition tables](docs/mesi_table.md), and [integration status](docs/integration_status.md).
+See the [technical report](docs/final_report.md) and [transition tables](docs/mesi_table.md).
 
 ## Limitations
 

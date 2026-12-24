@@ -4,12 +4,6 @@ CS-339 Computer Architecture · NUST School of Electrical Engineering and Comput
 
 Zaina Zia (501113) · Aiman Ahmad (522128) · Hiba Rafique (501846)
 
-| Member | Project contributions |
-|---|---|
-| Zaina Zia | Bus, round-robin arbitration, memory, checker, integration and CLI, build, real-bus verification and waveforms. Report Sections 3, 5 and 6. |
-| Aiman Ahmad | Private cache controller, MESI/MSI protocol, grant-time request handling and cache tests. Report Sections 2 and 4. |
-| Hiba Rafique | Trace replay and parser, workloads, metrics, runner, plots and report assembly. Report Sections 1 and 7–10. |
-
 ## Abstract
 
 This project models MSI and MESI for up to four cores with private direct-mapped L1 caches and a shared snooping bus. Trace replay and event-based checkers verify the tested ownership and data behavior. Eleven workload configurations passed in each protocol. The experiments show how cache-line layout and the Exclusive state affect latency and bus traffic, and how ordinary coherent accesses can lose updates when a read-modify-write sequence is split. A deliberate BusRdX snoop fault demonstrates the checker detecting two Modified owners.
@@ -164,13 +158,7 @@ The workload checks include 200 and 400 for the atomic counter, 42 for the produ
 
 The CLI test runs T6 with and without `--inject-bug`. With injection, the bus skips snooping on BusRdX, including a BusUpgr converted at grant. The previous Modified owner remains valid when the requester installs its Modified copy. The checker reported `Inv1: two caches hold the line in M` at cycle 113, core 1, address 0x0100, with states `c0=M c1=M`. The process exited 1. Normal T6 exited 0 with core 0 Invalid, core 1 Modified, and final value 9.
 
-The VCD checks verified signal widths, monotonic timestamps, clock edges, request visibility and occupied-cycle totals. T3, T4 and T6 show ownership handoff, flag synchronization and the upgrade race. The four-core T3 waveform showed grants to cores 0 through 3 in order. See the [demo guide](demo_and_viva.md) for signal selections and cycle windows.
-
-**Figure 2. GTKWave capture pending.** T3 shared-counter ownership handoff at 0x100, cycles 10–20.
-
-**Figure 3. GTKWave capture pending.** T4 producer-consumer flag at 0x410, cycles 22–35.
-
-**Figure 4. GTKWave capture pending.** T6 upgrade race at 0x100, cycles 97–106.
+The VCD checks verified signal widths, monotonic timestamps, clock edges, request visibility and occupied-cycle totals. T3, T4 and T6 show ownership handoff, flag synchronization and the upgrade race. The four-core T3 waveform showed grants to cores 0 through 3 in order. See the [waveform guide](waveforms.md) for signal selections and cycle windows.
 
 ## Section 7. Statistics
 
@@ -235,15 +223,15 @@ All nine two-core cases and the two four-core cases passed under both protocols.
 
 ![Granted bus transactions by type for two-core MESI](../results/bus_transactions.png)
 
-*Figure 5. Bus transaction counts across the nine two-core MESI workloads.*
+*Figure 2. Bus transaction counts across the nine two-core MESI workloads.*
 
 ![Per-core L1 hit rates for two-core MESI](../results/hit_rates.png)
 
-*Figure 6. Per-core hit rates. T5's idle core has no measured hit rate.*
+*Figure 3. Per-core hit rates. T5's idle core has no measured hit rate.*
 
 ![Total and bus-busy cycles for two-core MESI](../results/cycles.png)
 
-*Figure 7. Total cycles and bus occupancy across the two-core MESI workloads.*
+*Figure 4. Total cycles and bus occupancy across the two-core MESI workloads.*
 
 ### 9.2 MESI versus MSI
 
@@ -265,7 +253,7 @@ In T1, each of the eight private lines gets one silent E-to-M transition, on its
 
 ![MESI and MSI total and busy cycles in T1, T2 and T4](../results/mesi_vs_msi.png)
 
-*Figure 8. Two-core protocol comparison on the selected read and synchronization workloads.*
+*Figure 5. Two-core protocol comparison on the selected read and synchronization workloads.*
 
 ### 9.3 False sharing and atomicity
 
@@ -288,7 +276,7 @@ Both workloads keep the shared bus occupied over 99% of the time. The four-core 
 
 ![Two-core and four-core cycles for the atomic counter and false sharing](../results/scaling_2c_vs_4c.png)
 
-*Figure 9. Contended workloads at constant operations per core. Total work grows from 200 to 400 operations.*
+*Figure 6. Contended workloads at constant operations per core. Total work grows from 200 to 400 operations.*
 
 ## Section 10. Conclusion, limitations and references
 

@@ -1,4 +1,4 @@
-// config.h - all system parameters and timing (owner: Zaina). Frozen after D0.
+// config.h - all system parameters and timing.
 #pragma once
 #include <cstdint>
 
@@ -8,7 +8,7 @@ using Cycle = uint64_t;
 
 namespace cfg {
 
-// ---- Geometry (plan 4.1) ----
+// ---- Geometry ----
 constexpr int WORD_BYTES      = 4;
 constexpr int LINE_BYTES      = 16;
 constexpr int WORDS_PER_LINE  = LINE_BYTES / WORD_BYTES;  // 4
@@ -22,7 +22,7 @@ constexpr int TAG_BITS    = 8;  // bits 15:8
 constexpr int DEFAULT_CORES = 2;
 constexpr int MAX_CORES     = 4;
 
-// ---- Timing in cycles (plan 4.1) ----
+// ---- Timing in cycles ----
 constexpr int HIT_CYCLES         = 1;
 constexpr int ARB_CYCLES         = 1;
 constexpr int SNOOP_CYCLES       = 1;
@@ -43,7 +43,7 @@ static_assert(WRITEBACK_CYCLES == 11, "Writeback must be 11");
 
 // ---- Limits ----
 constexpr Cycle WAIT_TIMEOUT_CYCLES = 100000;  // WAIT elapsed-cycle limit (4.6)
-constexpr Cycle DEADLOCK_CYCLES     = 10000;   // no progress guard (Z1B.2)
+constexpr Cycle DEADLOCK_CYCLES     = 10000;   // no progress guard
 constexpr Cycle DEFAULT_MAX_CYCLES  = 10000000;
 
 // ---- Address helpers ----

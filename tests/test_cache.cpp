@@ -1,4 +1,4 @@
-// test_cache.cpp - unit tests for Cache against a fake bus (owner: Aiman). Task A1.8.
+// test_cache.cpp - unit tests for Cache against a fake bus.
 //
 // Build (from repo root):
 //   g++ -std=c++17 -Wall -Wextra -Isrc tests/test_cache.cpp src/cache.cpp src/stats.cpp -o test_cache
@@ -110,7 +110,7 @@ static LineData line(Word a, Word b, Word c, Word d) { return LineData{a, b, c, 
 #define RUN_TEST(fn) do { std::cout << "[RUN] " #fn "\n"; fn(); std::cout << "[OK]  " #fn "\n"; } while (0)
 
 // ---------------------------------------------------------------------------
-// A1.1 address split and word access
+// address split and word access
 // ---------------------------------------------------------------------------
 static void test_address_split() {
     assert(Cache::indexOf(0x100) == 0 && Cache::tagOf(0x100) == 1);
@@ -121,7 +121,7 @@ static void test_address_split() {
 }
 
 // ---------------------------------------------------------------------------
-// A1.2 / A1.3 reads
+// reads
 // ---------------------------------------------------------------------------
 static void test_read_miss_no_sharer_installs_E() {
     Stats st; Cache c(0, &st); FakeBus bus; bus.caches = {&c}; bus.stats = &st;
@@ -163,7 +163,7 @@ static void test_read_hit_in_M() {
 }
 
 // ---------------------------------------------------------------------------
-// A1.4 / A1.5 writes
+// writes
 // ---------------------------------------------------------------------------
 static void test_write_miss_BusRdX_installs_M() {
     Cache c(0); FakeBus bus; bus.caches = {&c};
@@ -181,7 +181,7 @@ static void test_write_hit_E_silent_to_M() {
     assert(c.stateOf(0x100) == MesiState::E);
     run(c, bus, mk(0, CpuOp::STORE, 0x100, 5));
     assert(c.stateOf(0x100) == MesiState::M && bus.log.size() == 1);
-    assert(st.c0_hits == 1 && st.c0_misses == 1);  // silent upgrade is a hit (plan 4.9)
+    assert(st.c0_hits == 1 && st.c0_misses == 1);  // silent upgrade is a hit
 }
 
 static void test_write_hit_S_BusUpgr_to_M() {
@@ -205,7 +205,7 @@ static void test_write_hit_M_silent() {
 }
 
 // ---------------------------------------------------------------------------
-// A1.6 INC
+// INC
 // ---------------------------------------------------------------------------
 static void test_inc_paths() {
     Cache c(0); FakeBus bus; bus.caches = {&c};
@@ -230,7 +230,7 @@ static void test_inc_paths() {
     assert(b3.n(BusType::BusUpgr) == 1);
 }
 
-// INC uses the data held at completion, not at request time (plan 4.5).
+// INC uses the data held at completion, not at request time.
 static void test_inc_uses_data_at_completion() {
     Cache c0(0), c1(1); FakeBus bus; bus.caches = {&c0, &c1};
     run(c1, bus, mk(1, CpuOp::STORE, 0x100, 10));             // c1: M, value 10
@@ -241,7 +241,7 @@ static void test_inc_uses_data_at_completion() {
 }
 
 // ---------------------------------------------------------------------------
-// A1.7 eviction
+// eviction
 // ---------------------------------------------------------------------------
 static void test_T5_eviction_writeback() {
     Stats st; Cache c(0, &st); FakeBus bus; bus.caches = {&c}; bus.stats = &st;
@@ -293,7 +293,7 @@ static void test_polling_is_idempotent() {
 }
 
 // ---------------------------------------------------------------------------
-// A1B.1 to A1B.3 snoop side (two or three real caches)
+// snoop side (two or three real caches)
 // ---------------------------------------------------------------------------
 static void test_T2_read_sharing() {
     Stats st; Cache c0(0, &st), c1(1, &st); FakeBus bus; bus.caches = {&c0, &c1}; bus.stats = &st;
@@ -376,7 +376,7 @@ static void test_writeback_not_snooped() {
 }
 
 // ---------------------------------------------------------------------------
-// A2A.1 grant-time rule
+// grant-time rule
 // ---------------------------------------------------------------------------
 static void test_T6_upgrade_race() {
     Stats st; Cache c0(0, &st), c1(1, &st); FakeBus bus; bus.caches = {&c0, &c1}; bus.stats = &st;
@@ -444,7 +444,7 @@ static void test_T3_counter_two_caches() {
 }
 
 // ---------------------------------------------------------------------------
-// A2B.1 MSI mode (plan 4.10): no E, so a read miss always installs S
+// MSI mode: no E, so a read miss always installs S
 // ---------------------------------------------------------------------------
 static void test_msi_private_read_installs_S() {
     Stats st; Cache c(0, &st); FakeBus bus; bus.caches = {&c}; bus.stats = &st;
@@ -498,7 +498,7 @@ static void test_msi_never_uses_E_two_cores() {
 }
 
 // ---------------------------------------------------------------------------
-// A2B.2 four caches
+// four caches
 // ---------------------------------------------------------------------------
 static void test_4cache_BusRdX_invalidates_three_sharers() {
     Stats st; Cache c0(0, &st), c1(1, &st), c2(2, &st), c3(3, &st);

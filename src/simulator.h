@@ -1,5 +1,5 @@
-// simulator.h - top level: builds the system, runs the tick loop (owner: Zaina).
-// Tick order each cycle (plan 4.2): core, cache, bus, memory, stats/checker/vcd, cycle++.
+// simulator.h - top level: builds the system, runs the tick loop.
+// Tick order each cycle: core, cache, bus, memory, stats/checker/vcd, cycle++.
 #pragma once
 #include <memory>
 #include <string>
@@ -10,9 +10,9 @@
 #include "config.h"
 #include "memory.h"
 
-class Cache;  // Aiman
-class Core;   // Hiba
-struct Stats; // Hiba
+class Cache;
+class Core;
+struct Stats;
 
 struct Options {
     std::string trace_dir;

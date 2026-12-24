@@ -3,3 +3,8 @@ build/
 *.vcd
 __pycache__/
 .vscode/
+.pytest_cache/
+.venv/
+*.gtkw
+/results/my_local_stats.csv
+/Microsoft/Windows/PowerShell/ModuleAnalysisCache

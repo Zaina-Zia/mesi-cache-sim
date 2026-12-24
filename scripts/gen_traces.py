@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
-gen_traces.py - Generates benchmark trace directories T1 to T8 + 4-core variants (owner: Hiba).
-Reference: MESI Master Plan v2, Section 8 (Tasks H1A.5, H2B.1, H2B.2, H2B.4).
+gen_traces.py - Generates benchmark trace directories T1 to T8 + 4-core variants.
 """
 
 from pathlib import Path
@@ -60,7 +59,7 @@ def gen_t3_shared_counter():
     c1 = ["# T3: Core 1 atomic increments (100x)"] + ["0 INC 0x100 -" for _ in range(100)]
     write_test("shared_counter", [c0, c1], ["VALUE 0x100 200"])
 
-    # 4-core variant (Task H2B.4)
+    # 4-core variant
     cores_4 = [[f"# T3 4-core: Core {i} atomic increments (100x)"] + ["0 INC 0x100 -" for _ in range(100)] for i in range(4)]
     write_test("shared_counter_4c", cores_4, ["VALUE 0x100 400"])
 
@@ -90,7 +89,7 @@ def gen_t6_upgrade_race():
 
 
 def gen_t7_false_sharing():
-    """T7: false_sharing (Task H2B.1 & 4-core H2B.4)"""
+    """T7: false_sharing"""
     # 2-core unpadded (same cache line: 0x500 and 0x504)
     c0 = ["# T7 Unpadded: Core 0 writes 0x500"] + ["0 STORE 0x500 1" for _ in range(100)]
     c1 = ["# T7 Unpadded: Core 1 writes 0x504"] + ["0 STORE 0x504 2" for _ in range(100)]
@@ -109,7 +108,7 @@ def gen_t7_false_sharing():
 
 
 def gen_t8_counter_nonatomic():
-    """T8: counter_nonatomic (Task H2B.2)"""
+    """T8: counter_nonatomic"""
     c0 = ["# T8: Non-atomic increment (Core 0)"] + ["0 INC_NA 0x100 -" for _ in range(100)]
     c1 = ["# T8: Non-atomic increment (Core 1)"] + ["0 INC_NA 0x100 -" for _ in range(100)]
     write_test("counter_nonatomic", [c0, c1], None)

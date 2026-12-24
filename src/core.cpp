@@ -1,4 +1,4 @@
-// core.cpp - implementation of Trace-replay Core (owner: Hiba).
+// core.cpp - implementation of Trace-replay Core.
 #include "core.h"
 #include "trace_reader.h"
 

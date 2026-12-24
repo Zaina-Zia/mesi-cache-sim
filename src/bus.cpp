@@ -1,4 +1,4 @@
-// bus.cpp - arbiter and atomic bus (owner: Zaina). Z1A.1, Z1A.2, Z1A.4
+// bus.cpp - arbiter and atomic bus.
 #include "bus.h"
 
 #include <cstdio>
@@ -9,7 +9,7 @@
 #include "memory.h"
 #include "stats.h"
 
-// ---------------------------------------------------------------- Arbiter (plan 4.3)
+// ---------------------------------------------------------------- Arbiter
 int Arbiter::grant(const std::vector<bool>& pending) {
     for (int k = 0; k < n_; ++k) {
         const int i = (ptr_ + k) % n_;
@@ -45,7 +45,7 @@ void Bus::tick(Cycle now) {
 
 void Bus::grantNext() {
     std::vector<bool> pending(static_cast<size_t>(n_), false);
-    // A cancelled grant (stale Writeback, plan 4.7) uses no bus time, so arbitrate again
+    // A cancelled grant (stale Writeback) uses no bus time, so arbitrate again
     // in the same cycle. The cache has already raised its fill request instead.
     for (int tries = 0; tries <= n_; ++tries) {
         for (int i = 0; i < n_; ++i) {
@@ -84,7 +84,7 @@ void Bus::snoopAll(const BusReq& req) {
 }
 
 // The grant cycle: counts the final request type, snoops, picks the data source and
-// sets how long the bus stays busy (plan 4.1 / 4.2).
+// sets how long the bus stays busy.
 void Bus::launch(const BusReq& req) {
     cur_    = req;
     merged_ = SnoopResp{};

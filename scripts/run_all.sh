@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Workload regression runner (owner: Hiba).
+# Workload regression runner.
 set -e
 
 usage() {

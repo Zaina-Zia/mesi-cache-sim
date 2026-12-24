@@ -1,14 +1,14 @@
-// bus.h - bus request types, snoop response, arbiter, atomic bus (owner: Zaina).
+// bus.h - bus request types, snoop response, arbiter, atomic bus.
 #pragma once
 #include <array>
 #include <vector>
 
 #include "config.h"
 
-class Cache;    // Aiman
+class Cache;
 class Memory;   // memory.h
 class Checker;  // checker.h
-struct Stats;   // Hiba
+struct Stats;
 
 enum class BusType { BusRd, BusRdX, BusUpgr, Writeback };
 
@@ -31,7 +31,7 @@ struct SnoopResp {
     LineData data{};
 };
 
-// Round robin (plan 4.3). Pointer starts at core 0, moves to winner + 1.
+// Round robin. Pointer starts at core 0, moves to winner + 1.
 class Arbiter {
 public:
     explicit Arbiter(int n_cores) : n_(n_cores) {}
@@ -44,7 +44,7 @@ private:
 };
 
 // Atomic bus: one transaction in flight. The grant cycle is the serialization point
-// (plan 4.2): arbitrate -> requester onGrant() -> snoop() on all others -> merge ->
+// Arbitrate -> requester onGrant() -> snoop() on all others -> merge ->
 // pick data source -> stay busy N cycles -> onBusComplete() on the requester.
 // The bus polls the caches (hasBusRequest/busRequest); caches never push.
 class Bus {

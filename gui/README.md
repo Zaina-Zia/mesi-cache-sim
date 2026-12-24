@@ -27,11 +27,11 @@ Choose MESI or MSI, the workload’s core count and one of its suggested tracked
 
 Play or step through the recorded cycles, enter a cycle number, scrub the timeline, or use the event buttons. The amber connection highlights the active bus owner. The timing view uses the same cycle cursor and preserves the rising and falling clock edges. Drag to zoom, scroll to adjust the scale or double-click to reset the range. The architecture and event inspector refresh without rerunning the simulator.
 
-### Classroom walkthrough
+### Example workflows
 
 - Start with T1 under MESI and use **Next event** to inspect the tracked line. Repeat with MSI to see how write permission changes. The four-state legend stays visible in either mode. MSI never enters Exclusive.
 - For T6 under MESI, track `0x100` and jump to cycle 100. Step through 101 and 102, then jump to 105. At 102 Core 1 has the BusRdX grant while both tracked copies are Invalid. At 105 Core 1 holds Modified. Switch to **Waveform** at 102 to find the same sample at tick 1025.
-- Compare T7 with its padded variant in **Performance**. For a four-core demonstration choose T3 and use **Next event** to follow grants. Collapse the sidebar for more space on a narrow projector.
+- Compare T7 with its padded variant in **Performance**. For a four-core run, choose T3 and use **Next event** to follow grants.
 - The completion banner identifies the displayed recording. Changing the sidebar prepares the next run. Leaving Simulation pauses playback and retains draft inputs in this browser session. Reset playback returns to the first sample. Reset visualization clears the recording.
 
 | Preset | Cores | Suggested address | What to observe |

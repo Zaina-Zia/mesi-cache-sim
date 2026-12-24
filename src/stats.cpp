@@ -1,4 +1,4 @@
-// stats.cpp - implementation of Stats (owner: Hiba).
+// stats.cpp - implementation of Stats.
 #include "stats.h"
 
 #include <fstream>

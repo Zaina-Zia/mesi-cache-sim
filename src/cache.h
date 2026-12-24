@@ -1,10 +1,10 @@
-// cache.h - private L1 cache and MESI controller (owner: Aiman). Frozen after D0.
+// cache.h - private L1 cache and MESI controller.
 //
-// Direct-mapped, 16 lines x 16 bytes (plan 4.1). Blocking, in-order: at most one
-// CPU access in flight (plan 4.2). The cache owns every MESI state change; the
-// bus only moves transactions (plan Section 5).
+// Direct-mapped, 16 lines x 16 bytes. Blocking, in-order: at most one
+// CPU access in flight. The cache owns every MESI state change; the
+// bus only moves transactions.
 //
-// Bus contract (plan 4.2, 4.7), per transaction:
+// Bus contract, per transaction:
 //   1. Bus sees hasBusRequest() and copies busRequest().
 //   2. Arbiter picks this cache -> bus calls onGrant(req).
 //        returns true  : go ahead with req (type may have changed BusUpgr -> BusRdX).
@@ -27,31 +27,12 @@ class Cache;  // core.h names Cache before this header finishes
 #include "config.h"  // Protocol
 #include "stats.h"
 
-// One cache line of data: 4 words of 4 bytes (plan 4.1).
+// One cache line of data: 4 words of 4 bytes.
 using LineData = std::array<Word, 4>;
 
-#if __has_include("bus.h")
 #include "bus.h"
-#else
-// Fallback until Zaina's bus.h is merged. Field names follow plan Section 6.
-enum class BusType { BusRd, BusRdX, BusUpgr, Writeback };
 
-struct BusReq {
-    int      core_id = 0;
-    BusType  type    = BusType::BusRd;
-    Addr     addr    = 0;   // line-aligned address
-    LineData data{};        // victim data for Writeback, unused otherwise
-};
-
-struct SnoopResp {
-    bool     shared       = false;  // this cache held a valid copy at grant
-    bool     has_modified = false;  // this cache held the line in M
-    bool     supply_data  = false;  // this cache supplies the line (M or E owner)
-    LineData data{};                // valid when supply_data is true
-};
-#endif
-
-// Cache geometry (plan 4.1). Kept here, not in config.h, so Zaina's names never clash.
+// Cache geometry.
 namespace cache_cfg {
 constexpr int NUM_LINES  = 16;
 constexpr int LINE_WORDS = 4;
@@ -74,7 +55,7 @@ public:
     explicit Cache(int core_id = 0, Stats* stats = nullptr);
     virtual ~Cache() = default;
 
-    // ---- Protocol (plan 4.10) ----------------------------------------------
+    // ---- Protocol ----------------------------------------------
     // MSI = MESI without E: a read miss always installs S. Set before the first access.
     void     setProtocol(Protocol p) { protocol_ = p; }
     Protocol protocol() const { return protocol_; }
@@ -83,7 +64,7 @@ public:
     // Start an access or poll the one in flight. Hits return ready at once.
     // LOAD returns the word. STORE returns rdata 0. INC returns the new value.
     virtual CpuResp onCpuRequest(const CpuReq& req);
-    void tick();  // step 2 of the tick order (plan 4.2); nothing time-based yet
+    void tick();  // step 2 of the tick order; nothing time-based yet
 
     // ---- Bus side ----------------------------------------------------------
     bool          hasBusRequest() const { return has_bus_req_; }
@@ -99,7 +80,7 @@ public:
     int              id() const { return core_id_; }
     bool             busy() const { return phase_ != Phase::Idle; }
 
-    // ---- Address split (plan 4.1): offset 3:0, index 7:4, tag 15:8 ---------
+    // ---- Address split: offset 3:0, index 7:4, tag 15:8 ---------
     static uint32_t wordOffset(Addr a) { return (a >> 2) & 0x3; }
     static uint32_t indexOf(Addr a) { return (a >> 4) & 0xF; }
     static uint32_t tagOf(Addr a) { return a >> 8; }
@@ -116,7 +97,7 @@ private:
 
     Phase   phase_    = Phase::Idle;
     CpuReq  cur_{};             // access in flight
-    bool    used_bus_ = false;  // a BusRd / BusRdX / BusUpgr was needed (plan 4.9)
+    bool    used_bus_ = false;  // a BusRd / BusRdX / BusUpgr was needed
     CpuResp done_resp_{};
 
     bool   has_bus_req_ = false;  // waiting for a grant
